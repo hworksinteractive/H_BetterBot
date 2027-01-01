@@ -144,7 +144,9 @@ private fun MainSettings(vm: H_AppViewModel, padding: PaddingValues, onAdvanced:
                 repoUrl("blob/main/THIRD_PARTY_NOTICES.md")?.let { url -> LinkRow("Open source licenses") { uri.openUri(url) } }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "H Better Bot ${BuildConfig.VERSION_NAME} is free, open source and unofficial: not made by SwitchBot.",
+                    "H Better Bot ${BuildConfig.VERSION_NAME} is developed by H Software, a brand of H Works Interactive. It's a hobby side project " +
+                        "our team made for our own SwitchBot robots, free and open source.\n\n" +
+                        "It's an unofficial app: not affiliated with SwitchBot, and not backed or supported by them.",
                     style = MaterialTheme.typography.bodySmall, color = H_Palette.Muted,
                 )
             }
@@ -217,7 +219,8 @@ private fun RobotSoftware(vm: H_AppViewModel, route: H_Route, online: Boolean, v
                     "The robot checks that the update comes from H Better Bot, installs it next to the version it runs now and " +
                     "restarts H Better Bot: about a minute without the app. If the new version doesn't start, the robot goes " +
                     "back to the one it had by itself. Don't switch the robot off while it updates.\n\n" +
-                    "H Better Bot is unofficial and you update at your own risk. It never changes SwitchBot's own system, " +
+                    "H Better Bot is an unofficial hobby project by H Software, not affiliated with SwitchBot or supported by them, and you " +
+                    "update at your own risk. It never changes SwitchBot's own system, " +
                     "and a factory reset of the robot removes it completely."
             )
         }

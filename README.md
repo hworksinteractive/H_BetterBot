@@ -2,14 +2,17 @@
 
 # H Better Bot
 
-**An unofficial alternative to the SwitchBot app for the SwitchBot S20 robot vacuum, made by H Works Interactive.**
+**An unofficial alternative to the SwitchBot app for the SwitchBot S20 robot vacuum, developed by H Software, a brand of
+H Works Interactive.**
 Drive the robot like an RC car from your PC or your phone while you watch its live camera, at home or from anywhere,
 and clean deeper with stronger mopping and up to five passes.
 
 H Better Bot replaces the everyday controls of the official app with deeper ones. It runs as a Windows app, an Android app
-and the robot's own web page, at home or through your own server when you're away. It is free and open source: a
-project we built for our own robot and share as it is.
-H Better Bot is not made, endorsed or supported by SwitchBot.
+and the robot's own web page, at home or through your own server when you're away. It is free and open source.
+
+**Who made it, and why?** H Better Bot is a hobby side project. The H Software team made it for our own SwitchBot robots and
+shares it as it is. It is an unofficial app: we are not affiliated with SwitchBot, and SwitchBot doesn't back, endorse or
+support it.
 
 <p align="center"><img src="Documentation/images/windows-app.jpg" width="100%" alt="The Windows app: the dashboard, the cleaning options, what each water level does, the map, remote control with the camera, the System page and the tray menu"></p>
 <p align="center"><img src="Documentation/images/android-app.jpg" width="100%" alt="The Android app: Home, the cleaning options, custom water, the water levels, the map, driving with the camera and the light on, and Settings"></p>
@@ -68,8 +71,8 @@ You need:
 ## Safety first
 
 - **You do this at your own risk.** It runs on our own SwitchBot S20 every day, but that doesn't promise it will work
-  on yours. Changing the robot's software may affect your warranty. H Better Bot isn't made or supported by
-  SwitchBot.
+  on yours. Changing the robot's software may affect your warranty. H Better Bot is an unofficial hobby project: not
+  affiliated with SwitchBot, and not backed or supported by them.
 - **It doesn't change SwitchBot's own system.** That part of the robot stays read-only; everything H Better Bot adds
   lives in one separate layer. A factory reset of the robot removes all of it, and the robot runs only SwitchBot's own
   software again. You then set it up again in the SwitchBot app: maps, Wi-Fi and pairing start over. See

@@ -3,6 +3,17 @@
 All notable changes to H Better Bot are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 The robot software, the phone app and the Windows app share one version number and belong together: update all three.
 
+## 1.6.8 (2027-01-01)
+
+**The phone app and the Windows app**
+
+- They say who made H Better Bot and why: a hobby side project by H Software, a brand of H Works Interactive, made for our
+  own SwitchBot robots. Unofficial, not affiliated with SwitchBot, and not backed or supported by them.
+
+**The robot**
+
+- Nothing new, only the version number.
+
 ## 1.6.7 (2027-01-01)
 
 **The phone app and the Windows app**

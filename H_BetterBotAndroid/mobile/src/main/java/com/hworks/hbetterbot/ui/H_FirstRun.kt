@@ -108,7 +108,10 @@ private fun WelcomeScreen(onFind: () -> Unit, onScan: () -> Unit, onType: () -> 
             LinkButton("The robot isn't set up yet?", { uri.openUri(url) }, Modifier.align(Alignment.CenterHorizontally))
         }
         Spacer(Modifier.height(28.dp))
-        Helper("Free and open source. Not made by SwitchBot.", align = TextAlign.Center)
+        Helper(
+            "A hobby project by H Software, a brand of H Works Interactive. Free, open source and not affiliated with SwitchBot.",
+            align = TextAlign.Center,
+        )
     }
 }
 

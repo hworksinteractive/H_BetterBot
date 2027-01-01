@@ -1,7 +1,8 @@
 # Installing H Better Bot on the robot
 
 > **You do this at your own risk.** It runs on our own SwitchBot S20 (firmware 1.1.074) every day. That doesn't
-> promise it will work on yours. H Better Bot isn't made or supported by SwitchBot.
+> promise it will work on yours. H Better Bot is an unofficial hobby project by H Software, a brand of H Works Interactive:
+> not affiliated with SwitchBot, and not backed or supported by them.
 >
 > It doesn't change SwitchBot's own system: that part stays read-only, and everything H Better Bot adds lives in one
 > separate layer. A factory reset removes all of it ([section 4](#4-going-back-to-switchbots-software)). If the robot

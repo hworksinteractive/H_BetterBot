@@ -226,7 +226,7 @@ function setupPage() {
 				<li>Before you start: the robot is on its dock and charging, and nobody drives it or starts a clean until it's done.</li>
 				<li>This PC downloads the update and checks that it comes from H Better Bot. The robot installs it next to the version it runs now and restarts: about a minute without the app.</li>
 				<li>If the new version doesn't start, the robot goes back to the one it had by itself.</li>
-				<li>H Better Bot is unofficial and you install it at your own risk. It never changes SwitchBot's own system, and a factory reset of the robot removes it completely.</li>
+				<li>H Better Bot is an unofficial hobby project by H Software, not affiliated with SwitchBot or supported by them, and you install it at your own risk. It never changes SwitchBot's own system, and a factory reset of the robot removes it completely.</li>
 			</ul>`;
 		html += `<ul class="steps">${s.lines.map((l) => `<li class="${l.state}">${esc(l.text)}</li>`).join("")}</ul>`;
 		if (s.button === "install") buttons = btn("Install", "setup.install");
@@ -263,7 +263,7 @@ function usbPage() {
 		html += `<div class="card"><h2>Before you start</h2>
 			${notice("We did this on our own SwitchBot S20 and it worked. That doesn't promise it will work on yours: changing the robot's software is not without risk, and you do it at your own responsibility.")}
 			<ul class="facts">
-				<li>H Better Bot isn't made or supported by SwitchBot.</li>
+				<li>H Better Bot is an unofficial hobby project by H Software, a brand of H Works Interactive. It isn't affiliated with SwitchBot, and SwitchBot doesn't back or support it.</li>
 				<li>We did it on robot firmware 1.1.074. Yours is in the SwitchBot app: the robot › Settings (the gear) › Firmware &amp; Battery.</li>
 				<li>It doesn't change SwitchBot's own system: everything H Better Bot adds sits in one separate layer. A factory reset of the robot removes it all again (the maps, Wi-Fi and pairing start over in the SwitchBot app).</li>
 				<li>If the robot loses power during the install, it may refuse the stick until a factory reset.</li>
@@ -502,7 +502,8 @@ function updatesPage() {
 		<p class="muted small">Updates come from the project's GitHub releases and are checked against our signature before they are installed.</p></div>`;
 
 	html += `<div class="card"><h2>About</h2>
-		<p class="muted">H Better Bot is free and open source (MIT). It's unofficial: not made by SwitchBot.</p>
+		<p class="muted">H Better Bot is developed by H Software, a brand of H Works Interactive. It's a hobby side project our team made for our own SwitchBot robots, free and open source (MIT).</p>
+		<p class="muted">It's an unofficial app: not affiliated with SwitchBot, and not backed or supported by them.</p>
 		${state.app.updatesEnabled ? `<div class="buttons">${btn("Guides", "link", 'data-to="guides"', "quiet")}${btn("Report a problem", "link", 'data-to="problem"', "quiet")}</div>` : ""}</div>`;
 	return html + studioFooter();
 }

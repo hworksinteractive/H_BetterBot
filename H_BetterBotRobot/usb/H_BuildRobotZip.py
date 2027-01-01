@@ -4,7 +4,7 @@ Writes every entry itself: Unix modes, the systemd symlink and LF text never com
 Windows gets all three wrong. The boot hook, the unit, hbetterbot.json and the sudoers line are the files in robot/.
 The result is checked with H_VerifyRobotZip before it is kept.
 
-Usage: python H_BuildRobotZip.py --bin <arm64 robot program> --web <built web folder> --out <zip> --version 1.6.7
+Usage: python H_BuildRobotZip.py --bin <arm64 robot program> --web <built web folder> --out <zip> --version 1.6.8
        [--built 2026-12-30T02:00:00Z]
 """
 
