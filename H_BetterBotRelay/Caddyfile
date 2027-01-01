@@ -1,0 +1,55 @@
+{
+	servers {
+		protocols h1 h2
+	}
+}
+
+{$RELAY_HOST} {
+	header -Server
+
+	# The steps below run in this order, the first one that fits answers.
+	route {
+		# The robot's tunnel. The tunnel server checks its login by itself.
+		@tunnel {
+			path /tunnel
+			header Upgrade websocket
+			header Sec-WebSocket-Protocol chisel-*
+		}
+		reverse_proxy @tunnel tunnel:8081
+
+		# The connect link, opened once per browser: it keeps the relay key in a cookie that scripts can't read.
+		@connect {
+			path /connect
+			query key={$RELAY_KEY}
+		}
+		header @connect {
+			Set-Cookie "robot_relay={$RELAY_KEY}; Path=/; Max-Age=31536000; Secure; HttpOnly; SameSite=Lax"
+			Cache-Control no-store
+			Referrer-Policy no-referrer
+		}
+		redir @connect / 302
+
+		# Without the key there is nothing to see here. The apps send it as a header.
+		@locked expression `{cookie.robot_relay} != "{$RELAY_KEY}" && {header.X-Relay-Key} != "{$RELAY_KEY}"`
+		respond @locked 404
+
+		# What only belongs in the home network never goes through the relay: setup, password, updates, system.
+		# Robot 1.0.5 and newer has all of it under /api/home, the other names are the ones before.
+		@home path /api/home /api/home/* /api/system /api/system/* /api/update/* /api/config/mqtt /api/config/mqtt/* /api/auth/password /api/auth/password/* /api/auth/setup /api/auth/setup/*
+		respond @home 403
+		@update {
+			path /api/update
+			not method GET HEAD
+		}
+		respond @update 403
+
+		reverse_proxy tunnel:41000 {
+			flush_interval -1
+			header_up -X-Relay-Key
+		}
+	}
+
+	handle_errors {
+		respond "The robot is not connected to the relay right now." {err.status_code}
+	}
+}

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The robot serves plain HTTP on the home network (and over a VPN), and its DHCP address can change, which a
+     per-address rule cannot follow. The app itself refuses http:// to anything that is not a private
+     address (H_Endpoint.parse); a relay is always https. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

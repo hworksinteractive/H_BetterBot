@@ -1,0 +1,10 @@
+import adapter from '@sveltejs/adapter-static';
+import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
+
+/** @type {import('@sveltejs/kit').Config} */
+const config = {
+  preprocess: vitePreprocess(),
+  // BASE_PATH is set only for a copy served under a path (for example a relay that also hosts the page); the robot's own build has none.
+  kit: { adapter: adapter({ fallback: 'index.html' }), paths: { base: process.env.BASE_PATH ?? '' } }
+};
+export default config;

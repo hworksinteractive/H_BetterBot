@@ -1,0 +1,57 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>H_BetterBot</AssemblyName>
+    <RootNamespace>H_BetterBot</RootNamespace>
+    <Version>1.6.6</Version>
+    <Product>H Better Bot</Product>
+    <Description>Windows companion for H Better Bot, the open-source software for the SwitchBot S20.</Description>
+    <Copyright>MIT License</Copyright>
+    <ApplicationIcon>Assets\H_BetterBotIcon.ico</ApplicationIcon>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <!-- "owner/repo" on GitHub the app updates from; empty = no update checks. Set at release: -p:UpdateRepo=owner/repo -->
+    <UpdateRepo Condition="'$(UpdateRepo)' == ''"></UpdateRepo>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>UpdateRepo</_Parameter1>
+      <_Parameter2>$(UpdateRepo)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3351.48" />
+    <PackageReference Include="System.Management" Version="10.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="wwwroot\**\*" LogicalName="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Assets\H_ReleaseSigning.pub.pem" LogicalName="H_ReleaseSigning.pub.pem" />
+    <!-- the robot install file sticks get (H_UsbStick.CarriedZip): the release build puts it here, development builds have none -->
+    <EmbeddedResource Include="Assets\develop-tools-hbetterbot.zip" LogicalName="develop-tools-hbetterbot.zip" Condition="Exists('Assets\develop-tools-hbetterbot.zip')" />
+    <EmbeddedResource Include="Assets\H_BetterBotIcon.ico" LogicalName="H_BetterBotIcon.ico" />
+    <EmbeddedResource Include="Assets\H_BetterBotTray.ico" LogicalName="H_BetterBotTray.ico" />
+    <EmbeddedResource Include="Assets\H_BetterBotLogo.svg" LogicalName="wwwroot/H_BetterBotLogo.svg" />
+  </ItemGroup>
+
+  <!-- a release without the install file couldn't make a stick: refuse to build one -->
+  <Target Name="RequireStickInstallFile" BeforeTargets="Build" Condition="'$(Configuration)' == 'Release' And !Exists('Assets\develop-tools-hbetterbot.zip')">
+    <Error Text="A release build carries the robot's install file: build it with the robot's usb/H_BuildRobotZip.py into Assets\develop-tools-hbetterbot.zip, or build Debug." />
+  </Target>
+
+</Project>

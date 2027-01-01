@@ -1,0 +1,13 @@
+[Unit]
+Description=H Better Bot
+After=app.service network.target
+Wants=network.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=root
+ExecStart=/etc/init.d/S99hbetterbot
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,50 @@
+# Changelog
+
+All notable changes to H Better Bot are listed here. Versions follow [Semantic Versioning](https://semver.org/).
+The robot software, the phone app and the Windows app share one version number and belong together: update all three.
+
+## 1.6.6 (2027-01-01)
+
+First public release.
+
+**The robot**
+
+- Live camera, driving by hand, and every cleaning mode of the SwitchBot S20 from your own network: vacuum, mop, vac and
+  mop, vac then mop, four suction levels, whole home, rooms in the order you choose, or an area you draw.
+- *Bypass sensors* while driving: for a robot that thinks it is stuck although you can see it isn't. Off until you switch
+  it on, and off again after every drive.
+- Up to five water levels. Low and Medium are SwitchBot's own, High and Very high are tuned by us, and Custom sets how
+  long the pump runs and how long it waits.
+- Up to five passes: after two passes the robot washes its mop, charges first if the battery is under 40%, and cleans the
+  same rooms again. If the battery runs low, it charges at its dock and carries on. Stop, Dock or another clean cancels
+  the rest.
+- The map: rename, merge and split rooms, floor types, no-go zones, the trail while it cleans, and a history of past cleans.
+- The robot's own settings (auto-empty, drying, carpet boost, child lock, volume and more) as switches. While the
+  SwitchBot cloud is on they are locked and show how the robot is set; with the cloud off you change them here.
+- When the robot stops somewhere or misses something (stuck, a brush blocked, a water tank empty), the apps say what is
+  wrong and what to do.
+- Works with Home Assistant over MQTT, with the SwitchBot app's names for the cleaning type.
+- H Better Bot never changes SwitchBot's own system: everything it adds sits in one separate layer, and a factory reset
+  of the robot removes it completely.
+
+**The apps**
+
+- Windows: the robot's page in its own window, a tray icon by the clock, an optional start with Windows, and one place
+  that prepares the install stick, updates the robot and installs the phone app over USB or Wi-Fi.
+- Android: finds the robot on the Wi-Fi or scans its code, and signs in once.
+- Away from home through your own VPN or your own relay server.
+
+**Installing and updating**
+
+- One USB stick installs everything, also on a robot that runs Mundus: H Better Bot switches Mundus off at its first start.
+- The robot, the phone app and the Windows app update from our GitHub releases. The robot installs only signed releases, next
+  to the version it runs, and goes back by itself if the new one doesn't start.
+- Every download is listed with its SHA-256 checksum in `SHA256SUMS`, signed in `SHA256SUMS.sig`.
+
+**Safety and privacy**
+
+- Too many wrong passwords in a row have to wait, and a changed password signs every device out.
+- The robot has its own random id. The apps remember the robot they signed in to and send nothing, not the password and
+  not the sign-in, to a different robot that answers at the same address.
+- Commands an MQTT broker kept from earlier are ignored, and lines typed straight at the robot's control program need
+  `allowTerminalCommands`.

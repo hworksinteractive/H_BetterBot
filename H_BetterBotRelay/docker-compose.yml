@@ -1,0 +1,42 @@
+# The relay: opens your robot's own web page from anywhere, through a server that belongs to you.
+# Don't start it by hand the first time, ./setup.sh does it and writes the .env file (see README.md).
+name: robot-relay
+
+services:
+  # The front door: HTTPS with a free certificate, and the check of the relay key (Caddyfile).
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"      # needed for the certificate, sends browsers on to HTTPS
+      - "443:443"
+    environment:
+      RELAY_HOST: ${RELAY_HOST:?run ./setup.sh first}
+      RELAY_KEY: ${RELAY_KEY:?run ./setup.sh first}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    networks: [default, tunnel]
+    sysctls:
+      # Small send buffers: on a slow phone connection the camera skips pictures instead of falling seconds behind.
+      net.ipv4.tcp_wmem: "4096 16384 131072"
+    logging: &small-logs
+      driver: json-file
+      options: { max-size: "5m", max-file: "3" }
+
+  # The robot dials in here, so no port has to be opened at home. Only Caddy can reach this container.
+  tunnel:
+    image: jpillora/chisel:1.13.0
+    restart: unless-stopped
+    command: server --port 8081 --reverse --authfile /config/users.json --keyfile /config/tunnel.key
+    volumes:
+      - ./secrets:/config:ro
+    networks: [tunnel]
+    logging: *small-logs
+
+volumes:
+  caddy:
+
+networks:
+  tunnel:
+    internal: true

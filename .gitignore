@@ -1,0 +1,22 @@
+# build output
+build/
+__pycache__/
+.gradle/
+node_modules/
+.svelte-kit/
+/H_BetterBotRobot/dist/
+/H_BetterBotRobot/server/hbetterbot
+/H_BetterBotRobot/server/hbetterbot-arm64
+/H_BetterBotWindows/bin/
+/H_BetterBotWindows/obj/
+/H_BetterBotWindows/out/
+/H_BetterBotWindows/Assets/develop-tools-hbetterbot.zip
+/H_BetterBotIcons/out/
+
+# local settings, never shared
+local.properties
+*.env
+.env
+*.jks
+*.keystore
+/H_BetterBotRobot/server/hbetterbot.json

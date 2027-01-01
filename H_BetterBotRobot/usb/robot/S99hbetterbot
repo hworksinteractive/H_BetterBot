@@ -1,0 +1,46 @@
+#!/bin/sh
+# H Better Bot's boot hook: hbetterbot.service runs it once at every start of the robot. Stopping the service ends
+# the program and its loop with it (systemd stops everything the hook started).
+DIR=/opt/wlab/sweepbot/hbetterbot
+
+case "$1" in
+start | "")
+	# The robot's stick installer runs only while this file is missing. Gone a minute after a start without a stick,
+	# so a stick can always install again. One left in the robot finds the file at every start and changes nothing.
+	(sleep 60; [ -e /dev/sda1 ] || rm -f /data/develop_version) </dev/null >/dev/null 2>&1 &
+	# A robot that ran Mundus before this stick: its hook would start Mundus beside us, on the same port. Its unit is
+	# turned off and its hook put aside, once; Mundus's own folder stays as it was. --no-block: both units start at
+	# boot, and waiting here for the other one's stop could hold up the start.
+	if [ -e /etc/init.d/S99mundus ]; then
+		systemctl disable mundus.service >/dev/null 2>&1
+		systemctl stop --no-block mundus.service >/dev/null 2>&1
+		mv -f /etc/init.d/S99mundus /etc/init.d/S99mundus.hbb-disabled
+	fi
+	# The installer unpacks as root; the program runs as wlab and writes its settings, logs and updates here.
+	chown -R wlab:wlab "$DIR"
+	if [ -x "$DIR/hbetterbot" ]; then
+		# Runs the program for ever, again 5 s after it stops. An update links hbetterbot to the other slot and leaves
+		# hbetterbot.update-pending naming the slot before; the new program removes it once it serves its page. Still
+		# there after a stop = the update never came up: the old slot is linked back. Plain shell on purpose, so it
+		# works when the new program can't start at all. Only what the program can't log itself lands in
+		# hbetterbot.log (a crash, these lines); its own log is logs/hbetterbot.log.
+		su wlab -c "setsid sh -c '
+			while true; do
+				\"$DIR/hbetterbot\" -config \"$DIR/hbetterbot.json\"
+				if [ -f \"$DIR/hbetterbot.update-pending\" ]; then
+					slot=\$(cat \"$DIR/hbetterbot.update-pending\")
+					case \"\$slot\" in
+					.a | .b)
+						echo \"the update did not come up: back to hbetterbot\$slot\"
+						ln -sfn \"hbetterbot\$slot\" \"$DIR/hbetterbot\"
+						;;
+					*) echo \"the update marker names no slot (\$slot): left as it is\" ;;
+					esac
+					rm -f \"$DIR/hbetterbot.update-pending\"
+				fi
+				sleep 5
+			done' </dev/null >$DIR/hbetterbot.log 2>&1 &"
+	fi
+	;;
+esac
+exit 0

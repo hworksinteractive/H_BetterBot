@@ -1,0 +1,11 @@
+{
+  "deviceId": "switchbot_s20",
+  "deviceName": "SwitchBot S20",
+  "mqttBroker": "tcp://192.168.1.10:1883",
+  "mqttUsername": "",
+  "mqttPassword": "",
+  "discoveryPrefix": "homeassistant",
+  "baseTopic": "hbetterbot",
+  "webAddr": ":8080",
+  "pollIntervalMs": 10000
+}

@@ -1,0 +1,225 @@
+/* The robot page's look (web/src/app.css and lib/kit/kit.css): same colors, cards and buttons. */
+:root {
+	--bg: #121212;
+	--card: #1e1e1e;
+	--high: #2a2a2a;
+	--hover: #333333;
+	--border: #3a3a3a;
+	--red: #e53935;
+	--red-hover: #ef4f4b;
+	--red-dim: #5b1d20;
+	--amber: #f2b24c;
+	--danger: #ff5252;
+	--text: #f5f5f5;
+	--muted: #a3a3a3;
+	--radius: 12px;
+	--radius-card: 20px;
+	color-scheme: dark;
+}
+
+*, ::before, ::after { box-sizing: border-box; }
+
+/* room for the scrollbar is always kept, so the page doesn't shift sideways when a step gets long enough to scroll */
+html { scrollbar-gutter: stable; }
+html, body {
+	margin: 0;
+	background: var(--bg);
+	color: var(--text);
+	font: 14px/1.43 "Segoe UI", system-ui, sans-serif;
+}
+
+main {
+	max-width: 760px;
+	margin: 0 auto;
+	padding: 20px 24px 40px;
+}
+
+h1 { font-size: 20px; font-weight: 600; letter-spacing: -.02em; margin: 4px 0 16px; }
+h2 { font-size: 15px; font-weight: 600; margin: 0 0 8px; }
+p { margin: 0 0 12px; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; }
+.error { color: var(--danger); margin: 8px 0 0; }
+
+.top {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-height: 36px;
+	margin-bottom: 8px;
+}
+.top .grow { flex: 1; }
+.top h1 { margin: 0; }
+
+.card {
+	background: var(--card);
+	border-radius: var(--radius-card);
+	padding: 20px;
+	margin-bottom: 16px;
+}
+.card > :last-child { margin-bottom: 0; }
+
+.row {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 12px 0;
+	border-top: 1px solid var(--border);
+}
+.row:first-child { border-top: none; padding-top: 2px; }
+.row:last-child { padding-bottom: 2px; }
+.row .grow { flex: 1; min-width: 0; }
+.row .title { font-weight: 600; }
+.row .line { color: var(--muted); font-size: 13px; }
+.row .ok { color: var(--muted); font-size: 18px; padding: 0 8px; }
+.hb-icon { vertical-align: -0.15em; flex: none; }
+.row.new { background: var(--high); border-radius: 10px; margin: 0 -10px; padding: 10px; }
+.hidden-phones { display: flex; align-items: center; gap: 6px; margin: -4px 0 14px; }
+.paired { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-weight: 600; }
+.tick {
+	display: inline-flex; align-items: center; justify-content: center; flex: none;
+	width: 22px; height: 22px; border-radius: 50%;
+	background: var(--text); color: var(--bg); font-size: 13px; font-weight: 700;
+}
+
+button {
+	font: inherit;
+	font-weight: 500;
+	color: #fff;
+	background: var(--red);
+	border: none;
+	border-radius: var(--radius);
+	min-height: 36px;
+	padding: 0 14px;
+	cursor: pointer;
+	white-space: nowrap;
+}
+button:hover { background: var(--red-hover); }
+button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+button:disabled { background: var(--high); color: var(--muted); cursor: default; }
+button.quiet { background: color-mix(in oklab, var(--border) 30%, transparent); color: var(--text); border: 1px solid var(--border); }
+button.quiet:hover { background: color-mix(in oklab, var(--border) 50%, transparent); }
+button.quiet:disabled { color: var(--muted); }
+button.back { background: none; color: var(--muted); padding: 0 10px; }
+button.back:hover { color: var(--text); background: var(--hover); }
+.buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.buttons + p { margin-top: 14px; }
+/* a button without a box starts where the text above it starts */
+.top > button.back { margin-left: -10px; }
+
+input[type=text], input[type=password] {
+	font: inherit;
+	color: var(--text);
+	background: color-mix(in srgb, var(--border) 30%, transparent);
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	min-height: 36px;
+	padding: 0 12px;
+	width: 100%;
+}
+input:focus { outline: none; border-color: var(--red); box-shadow: 0 0 0 1px var(--red); }
+.field { display: flex; gap: 10px; align-items: center; }
+.field input { flex: 1; }
+label.check { display: flex; align-items: center; gap: 8px; margin-top: 10px; cursor: pointer; }
+input[type=checkbox] { accent-color: var(--red); width: 18px; height: 18px; margin: 0; flex: none; }
+
+.bar { height: 6px; background: var(--high); border-radius: 3px; overflow: hidden; margin: 10px 0 2px; }
+.bar > div { height: 100%; background: var(--red); transition: width .2s; }
+
+.spinner {
+	display: inline-block;
+	width: 16px;
+	height: 16px;
+	border: 2px solid var(--border);
+	border-top-color: var(--text);
+	border-radius: 50%;
+	animation: spin .8s linear infinite;
+	vertical-align: -3px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } }
+
+.notice {
+	display: flex;
+	gap: 12px;
+	align-items: flex-start;
+	background: var(--high);
+	border-radius: var(--radius);
+	padding: 10px 12px;
+	margin: 0 0 12px;
+}
+.notice > svg { width: 20px; height: 20px; color: var(--amber); }
+.notice.done > svg { color: var(--text); }
+.notice.danger > svg { color: var(--danger); }
+.notice.busy > .spinner { flex: none; margin: 2px; }
+
+ul.facts { margin: 10px 0 0; padding-left: 20px; }
+ul.facts li { margin: 0 0 6px; }
+.waiting { display: flex; align-items: center; gap: 8px; }
+h2.later { margin-top: 18px; }
+.new-robot { margin: 14px 0 0; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.card input[type=password] + input[type=password] { margin-top: 8px; }
+
+/* Install on a new robot: a stick is chosen like a radio button, the whole row is the button */
+button.row.stick { text-align: left; background: none; color: var(--text); font-weight: 400; white-space: normal;
+	border-radius: 10px; border-top: 1px solid var(--border); margin: 0 -10px; padding: 12px 10px; width: calc(100% + 20px); }
+button.row.stick:first-of-type { border-top: none; }
+button.row.stick:hover:not(:disabled) { background: var(--hover); }
+button.row.stick.on { background: var(--high); }
+button.row.stick:disabled { color: var(--text); opacity: .6; }
+button.row.stick .grow, button.row.stick .title, button.row.stick .line, button.row.stick .error { display: block; }
+button.row.stick .title .line { display: inline; }
+.dot { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--muted); }
+button.row.stick.on .dot { border-color: var(--red); box-shadow: inset 0 0 0 3px var(--high), inset 0 0 0 9px var(--red); }
+
+.steps { list-style: none; padding: 0; margin: 4px 0 0; }
+.steps li { display: flex; align-items: center; gap: 10px; padding: 6px 0; color: var(--muted); }
+.steps li::before {
+	content: "";
+	width: 18px;
+	height: 18px;
+	flex: none;
+	border-radius: 50%;
+	background: radial-gradient(circle, var(--border) 0 3.5px, transparent 4px); /* open: a small dot, no ring to choose */
+}
+.steps li.now { color: var(--text); }
+.steps li.now::before { background: none; border: 2px solid var(--border); border-top-color: var(--text); animation: spin .8s linear infinite; }
+.steps li.done { color: var(--text); }
+.steps li.done::before { content: "✓"; background: var(--high); color: var(--text); font-size: 12px; text-align: center; line-height: 18px; }
+.steps li.fail { color: var(--danger); }
+.steps li.fail::before { content: "✕"; background: rgba(255, 82, 82, .15); color: var(--danger); font-size: 11px; text-align: center; line-height: 18px; }
+
+/* the stick's own checklist when the user formats it */
+ul.checks { list-style: none; padding: 0; margin: 12px 0 4px; }
+ul.checks li { display: flex; align-items: center; flex-wrap: wrap; column-gap: 8px; padding: 4px 0; }
+ul.checks li::before { content: "✓"; width: 18px; height: 18px; flex: none; margin-right: 2px; border-radius: 50%; background: var(--high); color: var(--text); font-size: 12px; text-align: center; line-height: 18px; }
+ul.checks li.bad::before { content: "✕"; background: rgba(255, 82, 82, .15); color: var(--danger); font-size: 11px; }
+
+.numbers { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 16px; color: var(--muted); font-size: 13px; }
+.numbers span { padding: 5px 12px; border-radius: 999px; background: var(--card); border: 1px solid transparent; }
+.numbers span.on { color: var(--text); background: var(--red-dim); border-color: var(--red); }
+.numbers span.done { color: var(--text); }
+
+ol.how { margin: 8px 0 0; padding-left: 22px; }
+.buttons + ol.how { margin-top: 18px; }
+ol.how li { margin: 0 0 10px; }
+ol.how .field { margin-top: 8px; }
+
+.tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+.tabs button { background: none; color: var(--muted); border: 1px solid var(--border); min-height: 32px; }
+.tabs button.on { color: var(--text); background: var(--high); }
+
+.switch { display: flex; align-items: center; gap: 12px; padding: 10px 0; cursor: pointer; }
+.switch .grow { flex: 1; }
+.switch input { appearance: none; width: 32px; height: 18px; border-radius: 9px; background: var(--border); position: relative; cursor: pointer; flex: none; margin: 0; }
+.switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--text); transition: left .15s; }
+.switch input:checked { background: var(--red); }
+.switch input:checked::after { left: 16px; }
+.switch input:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+.notes { white-space: pre-wrap; color: var(--muted); max-height: 260px; overflow: auto; }
+.side { border-left: 3px solid var(--red); }
+/* a button inside a sentence reads like a link */
+button.link { background: none; color: var(--text); min-height: 0; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
+button.link:hover { background: none; color: #fff; }
