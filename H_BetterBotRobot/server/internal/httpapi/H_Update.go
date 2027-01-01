@@ -66,15 +66,15 @@ func (rt routes) updates(api *fuego.Server) {
 	fuego.Get(api, "/software", noBody(func() (Software, error) {
 		return Software(up.Report()), nil
 	}), fuego.OptionOperationID("getSoftware"))
-	fuego.Post(api, "/home/software/check", func(c fuego.ContextNoBody) (Software, error) {
+	check := func(c fuego.ContextNoBody) (Software, error) {
 		if !up.Report().OnlineUpdates {
 			return Software{}, errOnlineUpdatesOff
 		}
 		return Software(up.CheckSoon(c.Context())), nil
-	}, fuego.OptionOperationID("checkSoftware"))
+	}
 	// answers at once; the apps follow GET /api/software: "applying", then the new version once the robot is back, or
 	// "error" with the reason
-	fuego.Post(api, "/home/software/install", noBody(func() (Software, error) {
+	install := noBody(func() (Software, error) {
 		if !up.Report().OnlineUpdates {
 			return Software{}, errOnlineUpdatesOff
 		}
@@ -85,7 +85,14 @@ func (rt routes) updates(api *fuego.Server) {
 			return Software{}, refusal(err.Error(), http.StatusConflict)
 		}
 		return Software(up.Report()), nil
-	}), fuego.OptionOperationID("installSoftware"))
+	})
+	// From anywhere, through a relay too: the caller only says "now". What gets installed is our newest signed release,
+	// fetched by the robot itself. An upload brings its own files, so that one stays at home.
+	fuego.Post(api, "/software/check", check, fuego.OptionOperationID("checkSoftware"))
+	fuego.Post(api, "/software/install", install, fuego.OptionOperationID("installSoftware"))
+	// the names apps before 1.7.0 use, at home only as they always were
+	fuego.Post(api, "/home/software/check", check, fuego.OptionOperationID("checkSoftwareAtHome"))
+	fuego.Post(api, "/home/software/install", install, fuego.OptionOperationID("installSoftwareAtHome"))
 	// a plain handler: a multipart upload isn't part of the typed API
 	fuego.Handle(api, "/home/software/upload", http.HandlerFunc(rt.upload))
 }

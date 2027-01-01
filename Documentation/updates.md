@@ -25,8 +25,11 @@ you to confirm. Your robot, password and settings stay.
 ## The robot
 
 The robot software shows its version in both apps: **Settings → Robot** on the phone, the **Updates and
-About** page in the Windows app. When a newer version is out, both apps tell you, at home and away. Updates are only
-installed at home, on the same Wi-Fi as the robot (or through your VPN), never through a relay.
+About** page in the Windows app. When a newer version is out, both apps tell you, at home and away.
+
+You can start the update **from anywhere** in both apps: on the robot's Wi-Fi, through your VPN or through your relay. A
+robot that still runs a version before 1.7.0 needs one update at home first. While the robot isn't on its dock, is
+cleaning or has too little charge, the button is locked and says why.
 
 Before you update:
 
@@ -36,9 +39,10 @@ Before you update:
 **From the phone:** **Settings → Robot → Update the robot**. The robot downloads the update itself, so it
 needs the internet.
 
-**From the Windows app:** **Update the robot** on the strip or on the **Updates and About** page opens **Set up
-robot**. The app downloads the update, checks it and sends it to the robot over your Wi-Fi, so the robot itself
-doesn't need the internet.
+**From the Windows app:** **Update the robot** on the strip or on the **Updates and About** page. At home it opens **Set up
+robot**: the app downloads the update, checks it and sends it to the robot over your Wi-Fi, so the robot itself doesn't
+need the internet. Away from home it asks you once on the same page, and then the robot downloads the update itself,
+like with the phone app.
 
 Either way, the robot checks that the update is a signed H Better Bot release, installs it beside the version it runs
 now and restarts into it: about a minute without the app. Then the app shows the new version; with the password saved
@@ -48,3 +52,5 @@ itself.
 **Don't switch the robot off or lift it off its dock while it updates.**
 
 The robot never installs an older version than the one it runs, and never anything that isn't signed for H Better Bot.
+That is why starting an update from outside is safe: whoever is signed in can only tell the robot to fetch our newest
+signed release, not hand it a file.

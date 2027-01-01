@@ -92,7 +92,7 @@
 						<Switch id="away-{o.key}" checked={options[o.key]} disabled={r.busy === 'options'} onCheckedChange={(v) => r.setOption({ [o.key]: v })} />
 					</div>
 				{/each}
-				<p class="text-muted-foreground text-xs">SSH, updates, Home Assistant, the password and this page always stay home-only.</p>
+				<p class="text-muted-foreground text-xs">SSH, Home Assistant, the password and this page always stay home-only. From outside, the apps can only tell the robot to fetch our newest signed release.</p>
 			</div>
 		{/if}
 	</div>

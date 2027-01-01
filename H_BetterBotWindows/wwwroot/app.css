@@ -157,7 +157,7 @@ input[type=checkbox] { accent-color: var(--red); width: 18px; height: 18px; marg
 ul.facts { margin: 10px 0 0; padding-left: 20px; }
 ul.facts li { margin: 0 0 6px; }
 .waiting { display: flex; align-items: center; gap: 8px; }
-h2.later { margin-top: 18px; }
+h2.later, p.later { margin-top: 18px; }
 .new-robot { margin: 14px 0 0; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
 .card input[type=password] + input[type=password] { margin-top: 8px; }
 

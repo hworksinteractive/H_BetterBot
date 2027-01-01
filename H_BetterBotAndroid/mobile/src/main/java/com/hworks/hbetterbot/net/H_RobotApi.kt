@@ -57,7 +57,8 @@ sealed interface H_RobotCheck {
  * build their requests through [authorized] so all three share one session and one re-login path.
  */
 class H_RobotApi(
-    http: OkHttpClient = defaultClient(),
+    // not called "http": in a property's initializer that name would hide the client below, which adds the relay key
+    transport: OkHttpClient = defaultClient(),
     /** The remembered password, or null when the user chose not to keep it on the phone. */
     private val savedPassword: () -> String? = { null },
 ) {
@@ -68,12 +69,12 @@ class H_RobotApi(
     var onRelayRefused: () -> Unit = {}
 
     // Without the relay key: a code's relay is checked with the code's own key before anything is saved.
-    private val plain: OkHttpClient = http
+    private val plain: OkHttpClient = transport
 
     // One place adds the relay key, so REST calls, the camera and the drive upgrade all carry it,
     // and a request to the robot on the home Wi-Fi never does. The same place keeps the token and the
     // password away from a robot at the home address that isn't this phone's (see requireOurRobot).
-    val http: OkHttpClient = http.newBuilder().addInterceptor { chain ->
+    val http: OkHttpClient = transport.newBuilder().addInterceptor { chain ->
         val request = chain.request()
         val r = relay
         if (r != null && H_Endpoint.isUnder(request.url, r.base)) {
@@ -349,11 +350,11 @@ class H_RobotApi(
     suspend fun changeRobotSetting(key: String, value: Int): H_RobotSetting =
         call("robot/settings/$key", "PUT", encode(H_SettingValue.serializer(), H_SettingValue(value))) { decode(it) }
 
-    /** The robot's software and its update (readable from away too; checking and installing only at home). */
+    /** The robot's software and its update. [anywhere] = the robot knows the calls that work through a relay too. */
     suspend fun robotUpdate(): H_RobotUpdateDto = call("software") { decode(it) }
-    suspend fun checkRobotUpdate(): H_RobotUpdateDto = call("home/software/check", "POST", ByteArray(0).toRequestBody(JSON), slow = true) { decode(it) }
+    suspend fun checkRobotUpdate(anywhere: Boolean): H_RobotUpdateDto = call(if (anywhere) "software/check" else "home/software/check", "POST", ByteArray(0).toRequestBody(JSON), slow = true) { decode(it) }
     /** Starts the install and answers at once; the robot restarts H Better Bot at the end. */
-    suspend fun applyRobotUpdate(): H_RobotUpdateDto = call("home/software/install", "POST", ByteArray(0).toRequestBody(JSON)) { decode(it) }
+    suspend fun applyRobotUpdate(anywhere: Boolean): H_RobotUpdateDto = call(if (anywhere) "software/install" else "home/software/install", "POST", ByteArray(0).toRequestBody(JSON)) { decode(it) }
     suspend fun run(id: String): H_RunDto = call("history/$id") { decode(it) }
 
     // ---- plumbing ----

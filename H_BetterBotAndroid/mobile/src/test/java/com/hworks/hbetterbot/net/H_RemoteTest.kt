@@ -69,6 +69,27 @@ class H_RemoteTest {
         assertNull(server.takeRequest().getHeader("X-Relay-Key"))
     }
 
+    @Test fun theLongCallsCarryTheKeyToo() = runBlocking {
+        // they use a client with longer limits of their own: without the key the relay refuses them, and the app would
+        // forget the relay over it
+        val relay = server.url("/robot/")
+        val api = H_RobotApi()
+        api.relay = H_Relay(relay, key)
+        api.restore(relay, "t")
+        val calls = listOf<Pair<String, suspend () -> Unit>>(
+            "/robot/api/software/check" to { api.checkRobotUpdate(anywhere = true) },
+            "/robot/api/water/extra-levels" to { api.installExtraWaterLevels() },
+            "/robot/api/water/custom" to { api.setCustomWater(200, 800) },
+        )
+        for ((path, call) in calls) {
+            server.enqueue(MockResponse().setBody("{}"))
+            runCatching { call() }
+            val sent = server.takeRequest()
+            assertEquals(path, sent.path)
+            assertEquals(path, key, sent.getHeader("X-Relay-Key"))
+        }
+    }
+
     @Test fun theKeyNeverShowsInALogLine() {
         assertFalse(H_Relay("https://relay.example.org/".toHttpUrl(), key).toString().contains(key))
     }

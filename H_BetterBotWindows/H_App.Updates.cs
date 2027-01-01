@@ -154,8 +154,8 @@ public sealed partial class H_App
             H_Updater.Enabled && DateTimeOffset.Now - releaseAskedAt > TimeSpan.FromHours(1))
             _ = ReleaseForRobotAsync();
         var robotVersion = RobotUpdateVersion();
-        // Set up robot offers the install itself, so the strip leaves the robot out while it is open
-        form.ShowUpdateStrip(laterThisRun ? null : stripApp, laterThisRun || page == H_Page.Setup ? null : robotVersion);
+        // the strip leaves the robot out while Set up robot is open (it offers the install itself) and while the robot updates
+        form.ShowUpdateStrip(laterThisRun ? null : stripApp, laterThisRun || page == H_Page.Setup || awayUpdate == H_AwayUpdate.Working ? null : robotVersion);
         if (robotVersion != null && stripApp == null && settings.AnnouncedRobotVersion != robotVersion)
         {
             settings.AnnouncedRobotVersion = robotVersion;
@@ -171,7 +171,7 @@ public sealed partial class H_App
         Publish();
     }
 
-    /// <summary>The strip's Update the robot: the install page at home; away the Updates page says it waits for home.</summary>
+    /// <summary>The strip's Update the robot: the install page at home; away the Updates page starts it.</summary>
     public void OpenRobotUpdate()
     {
         OpenWindow();
@@ -270,8 +270,11 @@ public sealed partial class H_App
                 known = robot != null,
                 version = robot?.Status?.Version,
                 available = RobotUpdateVersion(),
-                // the install goes over the home network only (the relay never carries it)
+                // at home the install page sends the files; away the robot fetches them itself
                 home = robot != null && reachable && !robot.ViaRelay,
+                away = robot != null && reachable && robot.ViaRelay,
+                locked = RobotUpdateLocked(),
+                update = new { step = awayUpdate, to = awayUpdateTo, text = awayUpdateText },
             },
             phones = new
             {

@@ -25,6 +25,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +44,7 @@ import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /** "25 MB": what a phone user expects, decimal megabytes. */
 private fun megabytes(bytes: Long) = "${(bytes / 1_000_000.0).roundToInt().coerceAtLeast(1)} MB"
@@ -317,6 +319,7 @@ fun UpdatesSection(vm: H_AppViewModel) {
     val check by vm.updateCheck.collectAsState()
     val checked by vm.updateChecked.collectAsState()
     var on by remember { mutableStateOf(vm.store.checkUpdates) }
+    val scope = rememberCoroutineScope()
     Section("Updates") {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("This app ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
@@ -346,7 +349,13 @@ fun UpdatesSection(vm: H_AppViewModel) {
             }
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                SmallButton("Check now", { vm.checkForUpdate(byHand = true) })
+                SmallButton("Check now", {
+                    // found one: its sheet opens right here, unless the user has left Settings meanwhile
+                    scope.launch {
+                        vm.checkForUpdate(byHand = true)?.join()
+                        if (vm.update.value != null && vm.updateCheck.value == null) vm.openUpdate()
+                    }
+                })
                 Spacer(Modifier.weight(1f))
                 if (release != null) SmallButton("What's new", vm::openUpdate)
             }

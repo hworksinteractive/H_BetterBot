@@ -844,6 +844,9 @@ public sealed partial class H_App : ApplicationContext
             case "updates.check": await CheckForUpdatesAsync(byHand: true); break;
             case "updates.install": InstallAppUpdate(); break;
             case "updates.skip": SkipUpdate(); break;
+            case "updates.robot": AskAwayUpdate(); break;
+            case "updates.robot.start": await StartAwayUpdateAsync(); break;
+            case "updates.robot.close": CloseAwayUpdate(); break;
             case "setting.checkUpdates": settings.CheckForUpdates = B("value"); settings.Save(); Publish(); break;
             case "setting.startWithWindows": SetStartWithWindows(B("value")); break;
             case "link": OpenLink(S("to")); break;

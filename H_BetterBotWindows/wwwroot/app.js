@@ -17,6 +17,7 @@ const local = {
 let waitTimer = null;
 let usbClock = null;
 let shownTrouble = "";
+let shownRobotStep = "";
 
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const btn = (label, cmd, attrs = "", cls = "") => `<button type="button" class="${cls}" data-cmd="${cmd}" ${attrs}>${label}</button>`;
@@ -195,7 +196,7 @@ function setupPage() {
 	let html = pageTop(s.updates ? "Update the robot" : "Set up robot") + numbers;
 
 	if (s.step === "find") {
-		if (s.homeOnly) return html + '<div class="card"><p>Set up robot works only at home, on the robot\'s network.</p></div>';
+		if (s.homeOnly) return html + '<div class="card"><p>Set up robot works only at home, on the robot\'s network. Away from home, your robot\'s update is under Updates and About.</p><div class="buttons">' + btn("Open Updates and About", "page", 'data-name="updates"', "quiet") + "</div></div>";
 		html += '<div class="card"><h2>Which robot?</h2>';
 		if (s.searching) html += `<p class="waiting">${spinner} Looking for robots on your network…</p>`;
 		html += s.robots.map((r) => `<div class="row"><div class="grow"><div class="title">${esc(r.title)}</div>
@@ -449,6 +450,20 @@ function usbPage() {
 const plainNotes = (md) => String(md || "").replace(/\r/g, "").split(/^## Downloads\s*$/mi)[0]
 	.replace(/^#+ */gm, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/\*\*|__|`/g, "").replace(/^[-*] /gm, "• ").trim();
 
+// the robot's update started from away: asked once, then followed to its end
+function robotUpdateCard(up) {
+	if (up.step === "none") return "";
+	if (up.step === "asking") return `<div class="card" id="robotUpdate"><h2>Update the robot to H Better Bot ${esc(up.to)}?</h2>
+		<p>Before you update, make sure that:</p>
+		<ul class="facts"><li>the robot is on its dock and charging,</li><li>it is switched on, on your home Wi-Fi and has internet,</li><li>nobody drives it or starts a clean until it's done.</li></ul>
+		<p class="muted small later">The robot checks that the update comes from H Better Bot, installs it next to the version it runs now and restarts H Better Bot: about a minute without the app. If the new version doesn't start, the robot goes back to the one it had by itself. Don't switch the robot off while it updates.</p>
+		<p class="muted small">H Better Bot is an unofficial hobby project by H Software, not affiliated with SwitchBot or supported by them, and you update at your own risk. It never changes SwitchBot's own system, and a factory reset of the robot removes it completely.</p>
+		<div class="buttons">${btn("Update now", "updates.robot.start")}${btn("Not now", "updates.robot.close", "", "quiet")}</div></div>`;
+	if (up.step === "working") return `<div class="card" id="robotUpdate"><h2>Updating the robot to ${esc(up.to)}</h2><p><span class="waiting">${spinner} ${esc(up.text)}</span></p></div>`;
+	return `<div class="card" id="robotUpdate"><h2>${up.step === "done" ? "The robot is updated" : "The robot wasn't updated"}</h2><p${up.step === "failed" ? ' class="error"' : ""}>${esc(up.text)}</p>
+		<div class="buttons">${btn("OK", "updates.robot.close", "", "quiet")}</div></div>`;
+}
+
 // the studio's sign and the three ways to reach us
 function studioFooter() {
 	const link = (to, name, tip) => `<button type="button" class="reach" data-cmd="link" data-to="${to}" title="${tip}"><img src="${to}.png" alt="">${name}</button>`;
@@ -466,17 +481,27 @@ function updatesPage() {
 		html += `<div class="card side"><h2>Updated to ${esc(u.updated.version)}</h2>${u.updated.notes ? `<div class="notes">${esc(plainNotes(u.updated.notes))}</div>` : ""}</div>`;
 	}
 
+	// the check and what it finds share one row: "Update now" comes up where "Check for updates" was pressed
+	const checked = u.checking ? `<span class="waiting">${spinner} Checking…</span>`
+		: esc(u.message || (a.available ? "" : u.lastChecked ? `Last checked ${u.lastChecked}` : "Not checked yet"));
 	html += '<div class="card">';
 	html += `<div class="row"><div class="grow"><div class="title">This app</div><div class="line">${a.available
-		? `H Better Bot ${esc(a.version)} · ${esc(a.available)} is available${a.skipped ? " (skipped)" : ""}` : `H Better Bot ${esc(a.version)}`}</div></div>
-		${a.available && !a.installing ? btn("Update now", "updates.install") : ""}</div>`;
+		? `H Better Bot ${esc(a.version)} · ${esc(a.available)} is available${a.skipped ? " (skipped)" : ""}` : `H Better Bot ${esc(a.version)}`}</div>
+		${checked ? `<div class="line">${checked}</div>` : ""}</div>
+		${a.installing ? "" : a.available ? btn("Check again", "updates.check", u.checking ? "disabled" : "", "quiet") + btn("Update now", "updates.install")
+			: btn("Check for updates", "updates.check", u.checking ? "disabled" : "", "quiet")}</div>`;
 	if (u.robot.known) {
-		// the robot's own software: updated over the home network only, through the install page
+		// at home the install page sends the files; away the robot is told to fetch them itself
 		const r = u.robot;
-		const line = !r.version ? "Not known yet"
-			: `H Better Bot ${r.version}${r.available ? ` · ${r.available} is available${r.home ? "" : ". Updates go only over the home network."}` : ""}`;
-		html += `<div class="row"><div class="grow"><div class="title">Robot software</div><div class="line">${esc(line)}</div></div>
-			${r.available && r.home ? btn("Update the robot", "page", 'data-name="setup"', "quiet") : ""}</div>`;
+		const line = !r.version ? "Not known yet" : `H Better Bot ${r.version}${r.available ? ` · ${r.available} is available` : ""}`;
+		const offered = r.available && (r.home || r.away) && r.update.step !== "working";
+		html += `<div class="row"><div class="grow"><div class="title">Robot software</div><div class="line">${esc(line)}</div>
+			${offered && r.locked ? `<div class="line">${esc(r.locked)}</div>` : ""}</div>
+			${!offered ? "" : r.locked ? btn("Update the robot", "updates.robot", "disabled", "quiet")
+				: r.home ? btn("Update the robot", "page", 'data-name="setup"', "quiet") : btn("Update the robot", "updates.robot", "", "quiet")}</div>`;
+		// what it asks and how it ended stand right under the button that was pressed
+		const card = robotUpdateCard(r.update);
+		if (card) html += `</div>${card}<div class="card">`;
 	}
 	html += `<div class="row"><div class="grow"><div class="title">Phones</div><div class="line">${u.phones.known
 		? (u.phones.behind ? `${u.phones.behind} of ${u.phones.known} can be updated` : "Up to date") : "See which phones have the app, and update them."}</div></div>
@@ -495,8 +520,6 @@ function updatesPage() {
 	}
 
 	html += `<div class="card">
-		<div class="row"><div class="grow"><div class="title">New versions</div><div class="line">${u.checking ? `<span class="waiting">${spinner} Checking…</span>` : esc(u.message || (u.lastChecked ? `Last checked ${u.lastChecked}` : "Not checked yet"))}</div></div>
-		${btn("Check for updates", "updates.check", u.checking ? "disabled" : "", "quiet")}</div>
 		<label class="switch"><span class="grow">Check for updates once a day</span><input type="checkbox" role="switch" data-setting="checkUpdates" ${state.app.checkUpdates ? "checked" : ""}></label>
 		<label class="switch"><span class="grow">Start with Windows<br><span class="muted small">Starts next to the clock, without the window.</span></span><input type="checkbox" role="switch" data-setting="startWithWindows" ${state.app.startWithWindows ? "checked" : ""}></label>
 		<p class="muted small">Updates come from the project's GitHub releases and are checked against our signature before they are installed.</p></div>`;
@@ -541,6 +564,11 @@ function draw() {
 	const trouble = document.querySelector("#page .error");
 	if (trouble && trouble.textContent !== shownTrouble) trouble.scrollIntoView({ block: "nearest" });
 	shownTrouble = trouble ? trouble.textContent : "";
+	// the same for the robot's update: every new step of it comes into view once
+	const robotStep = state.page === "updates" ? state.updates.robot.update.step : "";
+	const robotCard = document.getElementById("robotUpdate");
+	if (robotCard && robotStep !== shownRobotStep) robotCard.scrollIntoView({ block: "nearest" });
+	shownRobotStep = robotStep;
 
 	for (const id of ["typed", "password", "password2", "setupTyped", "pairAddress", "pairCode", "connectAddress", "usbTyped", "usbPassword", "usbAgain"]) {
 		const el = document.getElementById(id);

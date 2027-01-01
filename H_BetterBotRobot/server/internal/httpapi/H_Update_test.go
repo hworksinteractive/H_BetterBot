@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-fuego/fuego"
+
 	"github.com/hworksinteractive/H_BetterBot/H_BetterBotRobot/server/internal/software"
 )
 
@@ -21,7 +23,7 @@ import (
 func TestOnlineUpdatesAreRefusedWithoutARepository(t *testing.T) {
 	srv, d := newRig(t)
 	token := signedIn(t, d)
-	for _, path := range []string{"/api/home/software/check", "/api/home/software/install"} {
+	for _, path := range []string{"/api/software/check", "/api/software/install", "/api/home/software/check", "/api/home/software/install"} {
 		rec := postAs(t, srv, path, "{}", token)
 		if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "doesn't update online") {
 			t.Errorf("%s: %d %s", path, rec.Code, rec.Body.String())
@@ -157,7 +159,7 @@ func TestNoInstallWhileTheLastUpdateProvesItself(t *testing.T) {
 		t.Fatal(err)
 	}
 	srv, d := newRigWith(t, func(d *Parts) { d.Update = software.New("owner/repo", "1.0.0", bin, "", quietLog()) })
-	for _, path := range []string{"/api/home/software/upload", "/api/home/software/install"} {
+	for _, path := range []string{"/api/home/software/upload", "/api/home/software/install", "/api/software/install"} {
 		rec := postAs(t, srv, path, "{}", signedIn(t, d))
 		if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "still being checked") {
 			t.Errorf("%s: %d %s", path, rec.Code, rec.Body)
@@ -165,6 +167,55 @@ func TestNoInstallWhileTheLastUpdateProvesItself(t *testing.T) {
 	}
 	if st := d.Update.Report(); st.State != "idle" {
 		t.Errorf("the refused install changed the state: %+v", st)
+	}
+}
+
+// From away (the tunnel's address) an update can be started by somebody who signed in, when the robot can take one: the
+// robot itself says no off its dock, whatever an app shows. Files of the caller's own never get in that way.
+func TestAnUpdateFromAway(t *testing.T) {
+	rig := func(repo, status string) (*fuego.Server, Parts) {
+		return newRigWith(t, func(d *Parts) {
+			d.Update = software.New(repo, "1.0.0", filepath.Join(t.TempDir(), "hbetterbot"), "", quietLog())
+			d.Robot = robotSaying(t, map[string]string{"/cc/brain/print": `{"status":{` + status + `}}`})
+		})
+	}
+	away := func(srv *fuego.Server, path, token string) *httptest.ResponseRecorder {
+		req := lanRequest("POST", path, strings.NewReader("{}"))
+		req.RemoteAddr = "127.0.0.1:50123"
+		if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+		return serve(srv, req)
+	}
+	for _, c := range []struct{ status, why string }{
+		{`"battery_percent":80`, "on its dock first"},
+		{`"battery_percent":12,"is_on_charge_base":true`, "battery is at 12%"},
+	} {
+		srv, d := rig("owner/repo", c.status)
+		token := signedIn(t, d)
+		for _, path := range []string{"/api/software/check", "/api/software/install"} {
+			for _, wrong := range []string{"", "not-a-token"} {
+				if rec := away(srv, path, wrong); rec.Code != http.StatusUnauthorized {
+					t.Errorf("%s without a sign-in: %d %s", path, rec.Code, rec.Body)
+				}
+			}
+		}
+		if rec := away(srv, "/api/software/install", token); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), c.why) {
+			t.Errorf("%s: %d %s", c.status, rec.Code, rec.Body)
+		}
+		for _, path := range []string{"/api/home/software/upload", "/api/home/software/install", "/api/home/software/check"} {
+			if rec := away(srv, path, token); rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "home network") {
+				t.Errorf("%s from away: %d %s", path, rec.Code, rec.Body)
+			}
+		}
+		if st := d.Update.Report(); st.State != "idle" {
+			t.Errorf("a refused install changed the state: %+v", st)
+		}
+	}
+	// signed in, on its dock: the call gets through to the updater (this one has no repository to look in)
+	srv, d := rig("", `"battery_percent":80,"is_on_charge_base":true`)
+	if rec := away(srv, "/api/software/install", signedIn(t, d)); !strings.Contains(rec.Body.String(), "doesn't update online") {
+		t.Errorf("docked: %d %s", rec.Code, rec.Body)
 	}
 }
 

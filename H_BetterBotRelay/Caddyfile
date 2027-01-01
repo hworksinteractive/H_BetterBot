@@ -33,7 +33,7 @@
 		@locked expression `{cookie.robot_relay} != "{$RELAY_KEY}" && {header.X-Relay-Key} != "{$RELAY_KEY}"`
 		respond @locked 404
 
-		# What only belongs in the home network never goes through the relay: setup, password, updates, system.
+		# What only belongs in the home network never goes through the relay: setup, password, uploads, system.
 		# Robot 1.0.5 and newer has all of it under /api/home, the other names are the ones before.
 		@home path /api/home /api/home/* /api/system /api/system/* /api/update/* /api/config/mqtt /api/config/mqtt/* /api/auth/password /api/auth/password/* /api/auth/setup /api/auth/setup/*
 		respond @home 403

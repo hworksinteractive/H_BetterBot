@@ -125,7 +125,7 @@ See [the water guide](Documentation/water.md).
 
 The Windows app, the phone app and the robot all update from our GitHub releases, and every download is
 checked against a signed list before it is installed. When there is a new version, the apps tell you; one click or
-tap installs it. Both apps also show when the robot has an update waiting and can start it while you're at home, and
+tap installs it. Both apps also show when the robot has an update waiting and can start it from anywhere, and
 the Windows app updates the phone app on every connected phone. See [how updates work](Documentation/updates.md).
 
 ## Going back to SwitchBot's software

@@ -8,7 +8,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>H_BetterBot</AssemblyName>
     <RootNamespace>H_BetterBot</RootNamespace>
-    <Version>1.6.8</Version>
+    <Version>1.7.0</Version>
     <Product>H Better Bot</Product>
     <Description>Windows companion for H Better Bot, the open-source software for the SwitchBot S20.</Description>
     <Copyright>MIT License</Copyright>

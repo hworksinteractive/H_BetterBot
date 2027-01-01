@@ -17,7 +17,7 @@ The server is one Go program for the robot's 64-bit ARM Linux; the web page is a
 ```sh
 cd H_BetterBotRobot/server
 go test ./...
-CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "-X main.version=1.6.8" -o hbetterbot .
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "-X main.version=1.7.0" -o hbetterbot .
 
 cd ../web
 pnpm install --frozen-lockfile
@@ -44,7 +44,7 @@ The official releases add `-Phbb.updateRepo=hworksinteractive/H_BetterBot`.
 The app carries the file it writes on a USB stick, so build the robot software above first and pack it:
 
 ```sh
-python H_BetterBotRobot/usb/H_BuildRobotZip.py --bin H_BetterBotRobot/server/hbetterbot --web H_BetterBotRobot/web/build --out H_BetterBotWindows/Assets/develop-tools-hbetterbot.zip --version 1.6.8
+python H_BetterBotRobot/usb/H_BuildRobotZip.py --bin H_BetterBotRobot/server/hbetterbot --web H_BetterBotRobot/web/build --out H_BetterBotWindows/Assets/develop-tools-hbetterbot.zip --version 1.7.0
 
 cd H_BetterBotWindows
 dotnet publish -c Release -o out

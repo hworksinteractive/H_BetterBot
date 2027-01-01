@@ -553,6 +553,7 @@ class Handler(BaseHTTPRequestHandler):
             return True
         # like the robot's own guard: /api/home answers only at home, camera and driving follow the System switches
         if any(rest == p or rest.startswith(p + "/") for p in LAN_ONLY):
+            log(f"RELAY refused {rest}: home only")
             return self.send_json({"error": "only on the home network"}, 403) or True
         if rest.startswith("/api/camera") and not remote_options["camera"]:
             return self.send_json({"error": "the camera is off for access from outside the home (System page, at home)"}, 403) or True
@@ -745,7 +746,10 @@ class Handler(BaseHTTPRequestHandler):
                 tokens.add(token)
             log("LOGIN ok")
             return self.send_token(token)
-        if path in ("/api/home/software/check", "/api/home/software/install"):
+        anywhere = path in ("/api/software/check", "/api/software/install")
+        if anywhere and (version_numbers(robot_build["version"]) or [0]) < [1, 7]:
+            return self.send_text("404 page not found", 404)  # a robot before 1.7.0 takes its updates at home only
+        if anywhere or path in ("/api/home/software/check", "/api/home/software/install"):
             if not self.authed():
                 return
             online = update_status()["online"]
@@ -1480,7 +1484,7 @@ def main():
     elif args.ours:
         robot_build["version"] = args.ours
     elif SHOWCASE:
-        robot_build["version"] = "1.6.8"
+        robot_build["version"] = "1.7.0"
     robot_build["fresh"] = args.fresh
     if args.no_robot_id:
         robot_build["id"] = ""

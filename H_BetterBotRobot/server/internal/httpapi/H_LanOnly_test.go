@@ -70,6 +70,8 @@ func TestLanOnlyRouteSpellings(t *testing.T) {
 		{"/api/home/password/first", true},
 		{"/api/home/away/options", true},
 		{"/api/software", false},
+		{"/api/software/check", false},
+		{"/api/software/install", false},
 		{"/api/session", false},
 		{"/api/robot", false},
 		{"/api/camera/live", false},

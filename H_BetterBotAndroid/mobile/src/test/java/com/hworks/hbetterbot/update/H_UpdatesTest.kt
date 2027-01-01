@@ -9,6 +9,7 @@ import kotlinx.coroutines.withTimeout
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.SocketPolicy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -48,6 +49,39 @@ class H_UpdatesTest {
     private fun release(server: MockWebServer, tag: String, extra: String = "") = """{"tag_name":"$tag","body":"Fixes","html_url":"https://example.org/r",$extra
         "assets":[{"name":"H_BetterBot-${tag.removePrefix("v")}.apk","size":4,"browser_download_url":"${server.url("/apk")}"},
                   {"name":"SHA256SUMS","size":100,"browser_download_url":"${server.url("/sums")}"}]}"""
+
+    @Test fun aCheckWithoutAnAnswerIsAskedOnceMore() = runBlocking {
+        val server = MockWebServer().apply { start() }
+        val u = H_Updates(H_Updates.client().newBuilder().readTimeout(300, TimeUnit.MILLISECONDS).build(), "owner/hbb", "1.0.0",
+            apiBase = server.url("/").toString().trimEnd('/'))
+        val silent = MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE)
+        server.enqueue(silent)
+        server.enqueue(MockResponse().setBody(release(server, "v1.0.1")))
+        assertEquals("1.0.1", u.newer()?.version)
+        assertEquals(2, server.requestCount)
+
+        // nothing both times: then it really can't be reached
+        repeat(2) { server.enqueue(silent) }
+        try { u.newer(); fail("no exception") } catch (e: java.io.IOException) { assertFalse(e is H_Updates.H_GitHubAnswer) }
+        assertEquals(4, server.requestCount)
+
+        // an answer is an answer, also a bad one
+        server.enqueue(MockResponse().setResponseCode(404))
+        try { u.newer(); fail("no exception") } catch (e: H_Updates.H_GitHubAnswer) { assertEquals(404, e.code) }
+        assertEquals(5, server.requestCount)
+        server.shutdown()
+    }
+
+    @Test fun theNextCheckNeverWaitsOnAnOldConnection() = runBlocking {
+        val server = MockWebServer().apply { start() }
+        val u = H_Updates(H_Updates.client(), "owner/hbb", "1.0.0", apiBase = server.url("/").toString().trimEnd('/'))
+        repeat(2) {
+            server.enqueue(MockResponse().setBody(release(server, "v1.0.0")))
+            assertNull(u.newer())
+            assertEquals("a connection of its own", 0, server.takeRequest().sequenceNumber)
+        }
+        server.shutdown()
+    }
 
     @Test fun findsANewerReleaseAndChecksTheDownload() = runBlocking {
         val server = MockWebServer().apply { start() }

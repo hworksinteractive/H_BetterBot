@@ -451,6 +451,28 @@ public sealed class H_RobotClient(Uri home, H_Relay? relay)
 
     public Task DockAsync() => SendAsync(HttpMethod.Post, "api/robot/dock", new { }, 15);
 
+    /// <summary>Tells the robot to fetch and install the newest release itself. It answers at once.</summary>
+    public Task FetchUpdateAsync() => SendAsync(HttpMethod.Post, "api/software/install", new { }, 20);
+
+    /// <summary>The robot's own update: idle, applying or error, and why the last one failed.</summary>
+    public async Task<(string State, string? Error)> SoftwareAsync()
+    {
+        var text = await SendAsync(HttpMethod.Get, "api/software", null, 10);
+        try
+        {
+            var body = JsonSerializer.Deserialize<SoftwareBody>(text, Json);
+            return (body?.State ?? "", string.IsNullOrWhiteSpace(body?.Error) ? null : body.Error);
+        }
+        catch (JsonException)
+        {
+            throw new H_RobotException("The robot sent an answer this app doesn't understand.", HttpStatusCode.OK);
+        }
+    }
+
+    /// <summary>The robot's open status on the way it was last reached; null when it doesn't answer. Nothing secret goes out.</summary>
+    public async Task<H_RobotStatus?> LookAsync() => Base == null ? null
+        : (await H_RobotStatus.ReadAsync(Http, Base, ViaRelay ? RelayWait : HomeWait, ViaRelay ? Relay!.Key : null)).Status;
+
     /// <summary>
     /// Sends a build to the robot's manual upload. [sums] + [sig] are the release's SHA256SUMS and its signature, byte
     /// for byte: the robot installs only what they cover.
@@ -583,6 +605,7 @@ public sealed class H_RobotClient(Uri home, H_Relay? relay)
     }
 
     sealed class TokenBody { public string? Token { get; set; } }
+    sealed class SoftwareBody { public string? State { get; set; } public string? Error { get; set; } }
     sealed class ErrorBody
     {
         public string? Title { get; set; }

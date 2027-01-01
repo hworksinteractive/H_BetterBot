@@ -16,6 +16,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import okhttp3.ConnectionPool
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
@@ -76,15 +77,24 @@ class H_Updates(
         if (!enabled) return@withContext null
         val request = Request.Builder().url("$apiBase/repos/$repo/releases/latest")
             .header("Accept", "application/vnd.github+json").build()
-        val release = http.newCall(request).await().use { r ->
-            if (!r.isSuccessful) throw H_GitHubAnswer(r.code)
-            json.decodeFromString(H_GitHubRelease.serializer(), r.body?.string().orEmpty())
+        val answer = try {
+            ask(request)
+        } catch (e: H_GitHubAnswer) {
+            throw e
+        } catch (e: IOException) {
+            ask(request) // one lost connection is no "can't reach GitHub" yet
         }
+        val release = json.decodeFromString(H_GitHubRelease.serializer(), answer)
         val version = release.tag.removePrefix("v")
         if (release.draft || release.prerelease || !isNewer(version, installed)) return@withContext null
         val apk = release.assets.firstOrNull { it.name == "H_BetterBot-$version.apk" } ?: return@withContext null
         val sums = release.assets.firstOrNull { it.name == "SHA256SUMS" } ?: return@withContext null
         H_AppRelease(version, release.body.orEmpty().trim(), release.page, apk.url, apk.name, apk.size, sums.url, release.published.orEmpty())
+    }
+
+    private suspend fun ask(request: Request): String = http.newCall(request).await().use { r ->
+        if (!r.isSuccessful) throw H_GitHubAnswer(r.code)
+        r.body?.string().orEmpty()
     }
 
     /**
@@ -152,9 +162,13 @@ class H_Updates(
         /** Debug builds only: a stand-in for GitHub (repo, API address) taken from the test's launch intent. */
         @Volatile var debugSource: Pair<String, String>? = null
 
-        /** Downloads of a few MB over mobile data: no overall time limit, only for a stalled line. */
+        /**
+         * Downloads of a few MB over mobile data: no overall time limit, only for a stalled line. No connection is kept:
+         * after a change from Wi-Fi to mobile data a kept one is dead, and the next check would wait on it for 30 seconds.
+         */
         fun client(): OkHttpClient = OkHttpClient.Builder()
-            .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+            .connectionPool(ConnectionPool(0, 1, java.util.concurrent.TimeUnit.SECONDS))
+            .connectTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
             .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
             .build()
 

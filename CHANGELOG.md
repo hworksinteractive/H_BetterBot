@@ -3,6 +3,35 @@
 All notable changes to H Better Bot are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 The robot software, the phone app and the Windows app share one version number and belong together: update all three.
 
+## 1.7.0 (2027-01-01)
+
+**The phone app and the Windows app**
+
+- **Update the robot from anywhere.** The button works away from home too, through your relay or VPN. While the robot isn't
+  on its dock, is cleaning or has too little charge, the button is locked and says why. A robot that still runs an older
+  version needs this one update at home; after it, updates work from anywhere.
+
+**The phone app**
+
+- Check now in Settings: a new version opens right away, with what's new and Update now. Updates stays where it is instead
+  of moving to the top of the page.
+- Opening Settings while a new version waits shows it at once, also when the page was scrolled down before.
+- Fixed: unlocking Very high and Custom water, or changing Custom water, away from home made the app forget your relay.
+- Fixed: after a change from Wi-Fi to mobile data, Check now could wait and then say that GitHub can't be reached.
+
+**The Windows app**
+
+- Updates and About: Check for updates stands beside the app's version, and Update now comes up in the same place.
+
+**The robot**
+
+- Takes the go for an update from outside the home too, from somebody who is signed in. It still installs only our newest
+  signed release, and only on its dock. Installing files sent to it stays at home only.
+
+**Your own relay**
+
+- The guide now has every command, from signing in to the server to the running relay.
+
 ## 1.6.8 (2027-01-01)
 
 **The phone app and the Windows app**

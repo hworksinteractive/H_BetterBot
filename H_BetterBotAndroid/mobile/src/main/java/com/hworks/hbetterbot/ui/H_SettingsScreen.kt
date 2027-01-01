@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.HorizontalDivider
@@ -39,6 +41,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,17 +76,23 @@ private fun MainSettings(vm: H_AppViewModel, padding: PaddingValues, onAdvanced:
     val route by vm.route.collectAsState()
     val name by vm.robotName.collectAsState()
     val version by vm.robotVersion.collectAsState()
-    val update by vm.update.collectAsState()
-    val skipped by vm.skippedVersion.collectAsState()
-    val updateWaits = update != null && update?.version != skipped
+    // decided once, when this screen opens: Updates must not move away from under the finger that pressed Check now
+    val updatesFirst = remember { vm.update.value.let { it != null && it.version != vm.skippedVersion.value } }
+    val list = rememberLazyListState()
+    // the page remembers how far it was scrolled; an update that is new at the top since then must be seen
+    var wasFirst by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (updatesFirst && !wasFirst) list.scrollToItem(0)
+        wasFirst = updatesFirst
+    }
     var remember by remember { mutableStateOf(vm.store.rememberPassword) }
     var quiet by remember { mutableStateOf(vm.store.vacuumOffWhileDriving) }
     var forgetting by remember { mutableStateOf(false) }
     val online = link == null && robot != null
 
-    SettingsList(padding) {
+    SettingsList(padding, list) {
         // the red dot on the tab leads here: a waiting update comes first
-        if (updateWaits) item { UpdatesSection(vm) }
+        if (updatesFirst) item { UpdatesSection(vm) }
         item {
             Section("Robot") {
                 Text(robotTitle(name), style = MaterialTheme.typography.titleMedium)
@@ -135,7 +144,7 @@ private fun MainSettings(vm: H_AppViewModel, padding: PaddingValues, onAdvanced:
             }
         }
         item { CaptureSection(vm) }
-        if (!updateWaits) item { UpdatesSection(vm) }
+        if (!updatesFirst) item { UpdatesSection(vm) }
         item { Section("For developers") { LinkRow("Advanced", onAdvanced) } }
         item {
             Section("About") {
@@ -162,14 +171,15 @@ private fun MainSettings(vm: H_AppViewModel, padding: PaddingValues, onAdvanced:
 }
 
 /**
- * The robot's own software: the version it runs, an update that waits, and an install started here. Looking
- * for and installing updates go only over the home address, so from away the line says when it can be done.
+ * The robot's own software: the version it runs, an update that waits, and an install started here, from anywhere.
+ * While the robot can't take one the button is locked and says why; the robot refuses for the same reasons.
  */
 @Composable
 private fun RobotSoftware(vm: H_AppViewModel, route: H_Route, online: Boolean, version: String?) {
     val u by vm.robotUpdate.collectAsState()
     var asking by remember { mutableStateOf(false) }
     LaunchedEffect(online, route) { if (online) vm.refreshRobotUpdate(look = true) }
+    val robot by vm.robot.collectAsState()
     val s = u.status
     val running = (s?.current?.ifBlank { null } ?: version)?.removePrefix("v")
     val next = s?.latest?.removePrefix("v").orEmpty()
@@ -178,7 +188,6 @@ private fun RobotSoftware(vm: H_AppViewModel, route: H_Route, online: Boolean, v
     val line: String? = when (val p = u.phase) {
         H_RobotUpdatePhase.None -> when {
             s == null || !online -> null
-            s.available && route == H_Route.Away -> "H Better Bot $next is ready for the robot. Robot updates go only over the home Wi-Fi: update it when you're home."
             s.available -> "H Better Bot $next is ready for the robot."
             !s.online -> "This robot gets its updates from the H Better Bot Windows app (Updates)."
             else -> s.checkError
@@ -189,7 +198,9 @@ private fun RobotSoftware(vm: H_AppViewModel, route: H_Route, online: Boolean, v
         is H_RobotUpdatePhase.Done -> "Updated to H Better Bot ${p.version}."
         is H_RobotUpdatePhase.WentBack -> "The new version didn't start, so the robot went back to version ${p.version} by itself. Nothing else changed."
         is H_RobotUpdatePhase.Failed -> p.message
-        H_RobotUpdatePhase.NoAnswer -> "The robot hasn't answered for a few minutes. Check that it is on its dock and switched on. " +
+        H_RobotUpdatePhase.NoAnswer -> if (route == H_Route.Away) "The robot hasn't answered for a few minutes. Give it some more time. " +
+            "If it still doesn't answer, switch it off and on with its switch when you're home: it starts the version that works."
+        else "The robot hasn't answered for a few minutes. Check that it is on its dock and switched on. " +
             "If it still doesn't answer, switch it off and on with its switch: it starts the version that works."
     }
     line?.let {
@@ -201,9 +212,24 @@ private fun RobotSoftware(vm: H_AppViewModel, route: H_Route, online: Boolean, v
     when {
         busy -> {}
         u.phase != H_RobotUpdatePhase.None -> SmallButton("OK", vm::dismissRobotUpdate, Modifier.padding(vertical = 8.dp))
-        s != null && online && s.available && route == H_Route.Home -> {
+        s != null && online && s.available -> {
+            val r = robot
+            val locked = when {
+                route == H_Route.Away && !s.fromAnywhere ->
+                    "The robot still runs a version that takes updates only on your home Wi-Fi. Do this one at home: after it, updates work from anywhere."
+                r == null -> null
+                r.state == "cleaning" || r.state == "paused" -> "The robot is cleaning. Update it when it's back on its dock."
+                r.state == "returning" -> "The robot is on its way to its dock. Update it when it's there."
+                !r.docked -> "The robot isn't on its dock, and it has to be there for an update. Dock on Home sends it there."
+                r.battery in 0..19 -> "The battery is at ${r.battery}%. Let it charge to 20% first."
+                else -> null
+            }
             Spacer(Modifier.height(10.dp))
-            MainButton("Update the robot", { asking = true })
+            MainButton("Update the robot", { asking = true }, enabled = locked == null, icon = if (locked == null) null else H_Icons.Lock)
+            locked?.let {
+                Spacer(Modifier.height(6.dp))
+                Text(it, style = small, color = H_Palette.Muted)
+            }
             Spacer(Modifier.height(8.dp))
         }
     }
@@ -273,11 +299,12 @@ private fun CaptureSection(vm: H_AppViewModel) {
 
 /** The settings lists: one column, centered and at most 600 dp wide on a wide screen; it still scrolls from anywhere. */
 @Composable
-private fun SettingsList(padding: PaddingValues, content: LazyListScope.() -> Unit) {
+private fun SettingsList(padding: PaddingValues, state: LazyListState = rememberLazyListState(), content: LazyListScope.() -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val side = maxOf(16.dp, (maxWidth - 600.dp) / 2)
         LazyColumn(
             Modifier.fillMaxSize(),
+            state = state,
             contentPadding = PaddingValues(start = side, end = side, top = padding.calculateTopPadding() + 8.dp, bottom = padding.calculateBottomPadding() + 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             content = content,

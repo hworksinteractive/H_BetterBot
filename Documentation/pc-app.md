@@ -76,8 +76,8 @@ After a first install, open H Better Bot on the phone and scan the connect code 
 
 ## Set up robot
 
-Updates H Better Bot on a robot. It works only at home, on the robot's network. A robot without H Better Bot gets it
-from **Install from a USB stick**.
+Updates H Better Bot on a robot. It works only at home, on the robot's network; away from home, your robot's update is on
+the **Updates and About** page. A robot without H Better Bot gets it from **Install from a USB stick**.
 
 1. **Find:** the robot from the list, or its address.
 2. **Check:** the app reads what the robot runs before it changes anything. It stops when the robot doesn't run
@@ -97,8 +97,8 @@ away and nothing changes.
 
 When the robot runs an older version than the newest release, the strip says **H Better Bot x is ready
 for the robot** with **Update the robot**, and the **Updates and About** page shows it under **Robot software**.
-Update the robot opens **Set up robot**: the PC downloads and checks the files and installs them as above. It works
-only at home. See [Updates](updates.md).
+At home, Update the robot opens **Set up robot**: the PC downloads and checks the files and installs them as above. Away
+from home the robot is asked to download and install the update itself. See [Updates](updates.md).
 
 ## When something goes wrong
 

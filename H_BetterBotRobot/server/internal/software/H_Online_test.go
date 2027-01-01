@@ -156,6 +156,31 @@ func TestApplyInstallsTheSignedReleaseAndRestarts(t *testing.T) {
 	}
 }
 
+// What an app can start from anywhere is only ever our signed release: one with a changed or an unsigned file stays out.
+func TestAChangedOrUnsignedReleaseIsNotInstalled(t *testing.T) {
+	sign := signWith(t)
+	program := "H_BetterBotRobot-1.0.4-linux-" + runtime.GOARCH
+	for name, change := range map[string]func(map[string][]byte){
+		"another program": func(f map[string][]byte) { f[program] = newBinary("somebody else's") },
+		"another page":    func(f map[string][]byte) { f[robotPage("1.0.4")] = pageWith(t, "index.html", "somebody else's") },
+		"another list": func(f map[string][]byte) {
+			f[program] = newBinary("somebody else's")
+			f["SHA256SUMS"] = sumsFor("1.0.4", f[program], f[robotPage("1.0.4")])
+		},
+		"no signature": func(f map[string][]byte) { delete(f, "SHA256SUMS.sig") },
+	} {
+		files := releaseFiles(t, sign, "1.0.4")
+		change(files)
+		u, restarts := onlineUpdater(t, newFakeGitHub(t, "v1.0.4", files))
+		if err := u.applyLatest(context.Background()); err == nil {
+			t.Errorf("%s: installed", name)
+		}
+		if got := labelAt(t, u.binLink); got != "v1" || restarts.Load() != 0 || u.Report().State != "error" {
+			t.Errorf("%s: runs %q, %d restarts, %+v", name, got, restarts.Load(), u.Report())
+		}
+	}
+}
+
 func TestStartApplyAnswersAtOnceAndInstallsBehindIt(t *testing.T) {
 	g := newFakeGitHub(t, "v1.0.4", releaseFiles(t, signWith(t), "1.0.4"))
 	u, restarts := onlineUpdater(t, g)

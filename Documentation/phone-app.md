@@ -33,7 +33,7 @@ available** with **What's new** and **Later**. **Update now** downloads it, chec
 
 **The robot's software** is updated from **Settings → Robot**: the app shows which version the robot runs, and
 **Update the robot** when a newer one is out. The robot downloads the update itself and checks its signature, so it
-needs internet. Updates work only at home, on the robot's Wi-Fi, with the robot on its dock. See [Updates](updates.md).
+needs internet. It works from anywhere, with the robot on its dock. See [Updates](updates.md).
 
 ## Good to know
 

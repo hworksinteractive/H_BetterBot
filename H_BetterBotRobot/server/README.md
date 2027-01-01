@@ -20,7 +20,7 @@ Two ways in, both local to the robot:
 
 ```sh
 go test ./...
-CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "-X main.version=1.6.8" -o hbetterbot .
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "-X main.version=1.7.0" -o hbetterbot .
 ```
 
 The page is built from `../web` (`pnpm install`, `pnpm run build`); the program serves it from `web/` beside itself.

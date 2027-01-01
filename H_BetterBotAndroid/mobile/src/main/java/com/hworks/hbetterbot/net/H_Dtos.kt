@@ -1,5 +1,6 @@
 package com.hworks.hbetterbot.net
 
+import com.hworks.hbetterbot.update.H_Updates
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -44,6 +45,9 @@ data class H_RobotUpdateDto(
 ) {
     /** An update waits: only a robot that updates online offers one. */
     val available: Boolean get() = reportedAvailable && online
+
+    /** From 1.7.0 on the robot takes the go from anywhere; before that only over its home address. */
+    val fromAnywhere: Boolean get() = current.isNotBlank() && !H_Updates.isNewer("1.7.0", current)
 }
 
 @Serializable

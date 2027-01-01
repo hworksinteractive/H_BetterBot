@@ -207,7 +207,7 @@ class H_CameraAndApiTest {
         val client = H_RobotApi.defaultClient().newBuilder().eventListener(object : okhttp3.EventListener() {
             override fun responseBodyStart(call: okhttp3.Call) { readers += Thread.currentThread().name }
         }).build()
-        val api = H_RobotApi(http = client).apply { restore(server.url("/"), "t") }
+        val api = H_RobotApi(transport = client).apply { restore(server.url("/"), "t") }
         val ui = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "fake-ui-thread") }
         try {
             runBlocking(ui.asCoroutineDispatcher()) {

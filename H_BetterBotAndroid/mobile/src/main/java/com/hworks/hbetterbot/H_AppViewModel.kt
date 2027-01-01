@@ -1152,14 +1152,15 @@ class H_AppViewModel(app: Application) : AndroidViewModel(app) {
     // ---- the robot's own software update ----
 
     /**
-     * Reads what the robot says about its update. [look] = Settings is open: at home the robot is asked to look on
-     * GitHub (it answers from its last look when that was minutes ago). When the look fails: the read.
+     * Reads what the robot says about its update. [look] = Settings is open: the robot is asked to look on GitHub, from
+     * away only one that takes that (it answers from its last look when that was minutes ago). When the look fails: the read.
      */
     fun refreshRobotUpdate(look: Boolean = false) {
         if (robotUpdateJob?.isActive == true) return
         robotWork.launch {
-            val ask = look && _route.value == H_Route.Home && _robotUpdate.value.status?.online == true
-            val s = (if (ask) runCatching { api.checkRobotUpdate() }.getOrNull() else null) ?: runCatching { api.robotUpdate() }.getOrNull()
+            val known = _robotUpdate.value.status
+            val ask = look && known?.online == true && (_route.value == H_Route.Home || known.fromAnywhere)
+            val s = (if (ask) runCatching { api.checkRobotUpdate(known?.fromAnywhere == true) }.getOrNull() else null) ?: runCatching { api.robotUpdate() }.getOrNull()
             if (s != null && robotUpdateJob?.isActive != true) _robotUpdate.update { it.copy(status = s) }
         }
     }
@@ -1177,7 +1178,7 @@ class H_AppViewModel(app: Application) : AndroidViewModel(app) {
         robotUpdateJob = robotWork.launch {
             robotUpdatePhase(H_RobotUpdatePhase.Starting)
             try {
-                api.applyRobotUpdate()
+                api.applyRobotUpdate(from.fromAnywhere)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1215,9 +1216,11 @@ class H_AppViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     }?.version?.removePrefix("v")
                     if (!seen.isNullOrBlank()) {
-                        if (seen != to && !restarted && now - began < ROBOT_UPDATE_LONGEST_MS) continue // still installing
+                        // the robot fetches the newest release itself, which may be newer than the one offered here
+                        val updated = H_Updates.isNewer(seen, from.current)
+                        if (!updated && !restarted && now - began < ROBOT_UPDATE_LONGEST_MS) continue // still installing
                         _robotVersion.value = seen
-                        robotUpdatePhase(if (seen == to) H_RobotUpdatePhase.Done(to) else H_RobotUpdatePhase.WentBack(seen))
+                        robotUpdatePhase(if (updated) H_RobotUpdatePhase.Done(seen) else H_RobotUpdatePhase.WentBack(seen))
                         return@launch
                     }
                 }
@@ -1242,9 +1245,9 @@ class H_AppViewModel(app: Application) : AndroidViewModel(app) {
                         robotUpdatePhase(H_RobotUpdatePhase.Installing(to))
                     }
                     // after the install only a restart sets idle again: the version tells which build came up
-                    s.current.removePrefix("v") == to -> {
+                    H_Updates.isNewer(s.current, from.current) -> {
                         _robotVersion.value = s.current
-                        robotUpdatePhase(H_RobotUpdatePhase.Done(to))
+                        robotUpdatePhase(H_RobotUpdatePhase.Done(s.current.removePrefix("v")))
                         return@launch
                     }
                     else -> {
@@ -1574,14 +1577,14 @@ class H_AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** [byHand] = Settings > Check now; otherwise at most once a day, only with "Check for updates" on, and silent when it fails. */
-    fun checkForUpdate(byHand: Boolean) {
-        if (!updates.enabled) return
+    fun checkForUpdate(byHand: Boolean): Job? {
+        if (!updates.enabled) return null
         if (!byHand) {
             // the release found last time is not kept over a restart of the app: then it is looked up again at once
             val lost = _update.value == null && H_Updates.isNewer(store.foundVersion.orEmpty(), BuildConfig.VERSION_NAME)
-            if (!store.checkUpdates || (!lost && System.currentTimeMillis() - store.lastUpdateCheck < DAY_MS)) return
+            if (!store.checkUpdates || (!lost && System.currentTimeMillis() - store.lastUpdateCheck < DAY_MS)) return null
         }
-        viewModelScope.launch {
+        return viewModelScope.launch {
             if (byHand) _updateCheck.value = "Checking…"
             try {
                 val r = updates.newer()

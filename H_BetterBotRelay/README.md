@@ -27,18 +27,25 @@ Ports 80 and 443 must be free. If the server already runs a website, use another
 **1. Point the address to the server.** At the company where you have the domain, add an `A` record for `robot.example.com` with the
 server's IP address. This can take a few minutes. On a home server, forward the ports 80 and 443 (TCP) in your router to it.
 
-**2. Install Docker on the server.** Sign in to the server and run:
+**2. Sign in to the server and install Docker.** On your PC open a terminal (on Windows: PowerShell) and type `ssh root@` followed by the
+server's IP address. The company you rent the server from gave you the name (often `root`) and the password. Then run this on the server:
 
 ```
 curl -fsSL https://get.docker.com | sudo sh
 ```
 
-**3. Copy this folder to the server and start the setup** with your own address:
+If it says that `sudo` is not found, leave that word out, here and below.
+
+**3. Download the relay and start the setup**, still on the server, with your own address in the last line:
 
 ```
-cd relay
+sudo apt install -y git
+git clone --depth 1 https://github.com/hworksinteractive/H_BetterBot.git
+cd H_BetterBot/H_BetterBotRelay
 sudo ./setup.sh robot.example.com
 ```
+
+The first line is for Ubuntu and Debian. On other systems install `git` the way you install programs there.
 
 After about a minute it prints a **text for the robot** and a **link for your browsers**.
 
@@ -46,7 +53,8 @@ After about a minute it prints a **text for the robot** and a **link for your br
 page says that the robot is connected.
 
 **5. Connect your devices.** Open the link once in the browser of every phone or computer that may use the robot. From then on
-`https://robot.example.com` is enough. In the app, the remote connection is set up on the same page of the robot.
+`https://robot.example.com` is enough. For the app, open *System > Connect a phone or computer* on the robot's page at home and scan the code
+with the app: it then knows the relay too. The camera and driving are off from outside until you switch them on under *Remote access*.
 
 **6. Try it.** Switch the phone's Wi-Fi off and open the address over mobile data. You should see the robot's sign-in page.
 
@@ -56,14 +64,15 @@ The text and the link work like a key to your home: whoever has the link reaches
 
 - Send the link only to your own devices.
 - Somebody without the key gets an empty "not found" page, whatever they try.
-- Changing the password, updates and the system pages only work at home. The relay never passes them on, not even with the key.
+- The password, the system pages and sending the robot a file only work at home. The relay never passes them on, not even with the key.
+  From outside, the apps can only tell the robot to fetch our newest signed release.
 - Lost a phone, or sent the link to the wrong person? `sudo ./setup.sh --new-keys` locks everybody out and prints new ones. Paste the new
   text into the robot and open the new link on your devices.
 - Keep the server up to date. On most systems: `sudo apt update && sudo apt upgrade`.
 
 ## Everyday things
 
-Run these in the `relay` folder.
+Sign in to the server, type `cd H_BetterBot/H_BetterBotRelay`, then run what you need:
 
 | | |
 |---|---|
@@ -79,6 +88,7 @@ The relay starts by itself after a restart of the server.
 
 | You see | What to do |
 |---|---|
+| "Permission denied" or "command not found" when you start the setup | Start it with `sudo sh setup.sh robot.example.com` |
 | An empty "not found" page (404) | The relay works, but this browser doesn't have the key. Open the connect link once. If it still says so, the key was changed: `sudo ./setup.sh` shows the current link |
 | "The robot is not connected to the relay right now." | The robot is off, has no Wi-Fi, or has an old text. Look at *System > Remote access* on the robot, paste the text again |
 | The browser warns about the certificate, or no page at all | The address doesn't point to this server yet, or port 80 or 443 is closed. Check the `A` record and the firewall (some VPS companies have their own in the control panel). Then `sudo docker compose restart caddy`, and look at `sudo docker compose logs caddy` |

@@ -125,7 +125,7 @@ func cleanPath(p string) string {
 }
 
 // lanOnlyRoute: everything under /api/home works from the home network only (the password, SSH, the MQTT link, the cloud
-// switch, remote access, installing software). The relay refuses the same prefix.
+// switch, remote access, uploading software). The relay refuses the same prefix.
 func lanOnlyRoute(p string) bool {
 	p = cleanPath(p)
 	return p == "/api/home" || strings.HasPrefix(p, "/api/home/")
