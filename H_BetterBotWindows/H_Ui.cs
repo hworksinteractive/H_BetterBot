@@ -249,7 +249,7 @@ public static class H_Window
     /// <summary>Opens a web address in the user's browser; Chrome when it is installed and chrome is asked for.</summary>
     public static void OpenOutside(string url, bool chrome = false)
     {
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || (u.Scheme != "http" && u.Scheme != "https")) return;
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https" or "mailto")) return;
         var exe = chrome ? ChromePath() : null;
         var psi = exe != null
             ? new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false, ArgumentList = { u.AbsoluteUri } }

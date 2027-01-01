@@ -149,6 +149,7 @@ private fun MainSettings(vm: H_AppViewModel, padding: PaddingValues, onAdvanced:
                 )
             }
         }
+        item { StudioFooter(vm::say) }
     }
 
     if (forgetting) {

@@ -142,3 +142,5 @@ See [how to build it yourself](Documentation/building.md).
 
 MIT License, see [LICENSE](LICENSE). The libraries it uses are in the [list of libraries](THIRD_PARTY_NOTICES.md).
 SwitchBot and S20 are trademarks of their owner and are used here only to say which robot this software works with.
+The names and logos of H Works Interactive, H Software, Discord and GitHub belong to their owners and aren't part of the
+MIT License.

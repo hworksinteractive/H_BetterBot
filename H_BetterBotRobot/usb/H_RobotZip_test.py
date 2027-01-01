@@ -17,7 +17,7 @@ import H_BuildRobotZip as builder  # noqa: E402
 import H_VerifyRobotZip as verify  # noqa: E402
 
 BUILT = "2026-12-30T02:00:00Z"
-VERSION = "1.6.6"
+VERSION = "1.6.7"
 
 
 def fake_elf(machine=0xB7, interp=False, size=3 << 20):

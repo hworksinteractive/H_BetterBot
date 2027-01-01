@@ -445,13 +445,25 @@ function usbPage() {
 	return html;
 }
 
+// GitHub's notes as plain text: only what is new (not the files under "Downloads"), links as their words, no marks
+const plainNotes = (md) => String(md || "").replace(/\r/g, "").split(/^## Downloads\s*$/mi)[0]
+	.replace(/^#+ */gm, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/\*\*|__|`/g, "").replace(/^[-*] /gm, "• ").trim();
+
+// the studio's sign and the three ways to reach us
+function studioFooter() {
+	const link = (to, name, tip) => `<button type="button" class="reach" data-cmd="link" data-to="${to}" title="${tip}"><img src="${to}.png" alt="">${name}</button>`;
+	return `<footer class="studio"><img src="studio_footer.png" alt="H Software, brand of H Works Interactive">
+		<p>Need help or have a suggestion?</p>
+		<div>${link("discord", "Discord", "Join our Discord")}${state.app.updatesEnabled ? link("github", "GitHub", "H Better Bot on GitHub") : ""}${link("email", "Email", "support@hworksinteractive.com")}</div></footer>`;
+}
+
 function updatesPage() {
 	const u = state.updates;
 	const a = u.app;
 	let html = pageTop("Updates and About");
 
 	if (u.updated) {
-		html += `<div class="card side"><h2>Updated to ${esc(u.updated.version)}</h2>${u.updated.notes ? `<div class="notes">${esc(u.updated.notes)}</div>` : ""}</div>`;
+		html += `<div class="card side"><h2>Updated to ${esc(u.updated.version)}</h2>${u.updated.notes ? `<div class="notes">${esc(plainNotes(u.updated.notes))}</div>` : ""}</div>`;
 	}
 
 	html += '<div class="card">';
@@ -478,7 +490,7 @@ function updatesPage() {
 	}
 
 	if (a.available && a.notes) {
-		html += `<div class="card"><h2>What's new in ${esc(a.available)}</h2><div class="notes">${esc(a.notes)}</div>
+		html += `<div class="card"><h2>What's new in ${esc(a.available)}</h2><div class="notes">${esc(plainNotes(a.notes))}</div>
 			<div class="buttons">${btn("View on GitHub", "link", 'data-to="release"', "quiet")}${a.skipped ? "" : btn("Skip this version", "updates.skip", "", "quiet")}</div></div>`;
 	}
 
@@ -492,7 +504,7 @@ function updatesPage() {
 	html += `<div class="card"><h2>About</h2>
 		<p class="muted">H Better Bot is free and open source (MIT). It's unofficial: not made by SwitchBot.</p>
 		${state.app.updatesEnabled ? `<div class="buttons">${btn("Guides", "link", 'data-to="guides"', "quiet")}${btn("Report a problem", "link", 'data-to="problem"', "quiet")}</div>` : ""}</div>`;
-	return html;
+	return html + studioFooter();
 }
 
 // ------------------------------------------------------------------ drawing

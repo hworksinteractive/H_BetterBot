@@ -857,8 +857,10 @@ public sealed partial class H_App : ApplicationContext
         {
             "guides" => H_Updater.Enabled ? $"https://github.com/{H_Updater.Repo}/tree/main/Documentation" : null,
             "problem" => H_Updater.Enabled ? $"https://github.com/{H_Updater.Repo}/issues" : null,
-            "project" => H_Updater.Enabled ? $"https://github.com/{H_Updater.Repo}" : null,
             "release" => latest?.PageUrl,
+            "github" => H_Updater.Enabled ? $"https://github.com/{H_Updater.Repo}" : null,
+            "discord" => "https://hworksinteractive.com/discordinvite",
+            "email" => $"mailto:support@hworksinteractive.com?subject=H%20Better%20Bot%20{H_Updater.Installed}",
             "developer" => "https://developer.android.com/studio/debug/dev-options",
             // the formatting tool for a stick Windows can't format as FAT32
             "rufus" => "https://rufus.ie/",

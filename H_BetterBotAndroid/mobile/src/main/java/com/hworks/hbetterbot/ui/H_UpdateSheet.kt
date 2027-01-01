@@ -47,9 +47,15 @@ import kotlin.math.roundToInt
 /** "25 MB": what a phone user expects, decimal megabytes. */
 private fun megabytes(bytes: Long) = "${(bytes / 1_000_000.0).roundToInt().coerceAtLeast(1)} MB"
 
-/** GitHub's markdown notes as plain lines: headings and emphasis marks dropped, list items as bullets. */
-private fun plainNotes(md: String): List<String> = md.lines()
-    .map { it.trim().trimStart('#').trim().replace("**", "").replace("__", "").replace("`", "") }
+private val mdLink = Regex("\\[([^]]+)]\\([^)]+\\)")
+
+/**
+ * GitHub's markdown notes as plain lines: only what is new (the files listed under "Downloads" are left out), headings
+ * and emphasis marks dropped, links as their words, list items as bullets.
+ */
+internal fun plainNotes(md: String): List<String> = md.lines()
+    .takeWhile { !it.trim().equals("## Downloads", ignoreCase = true) }
+    .map { mdLink.replace(it.trim().trimStart('#').trim(), "$1").replace("**", "").replace("__", "").replace("`", "") }
     .map { if (it.startsWith("- ") || it.startsWith("* ")) "• " + it.substring(2) else it }
     .filter { it.isNotBlank() }
 

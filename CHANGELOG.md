@@ -3,6 +3,18 @@
 All notable changes to H Better Bot are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 The robot software, the phone app and the Windows app share one version number and belong together: update all three.
 
+## 1.6.7 (2027-01-01)
+
+**The phone app and the Windows app**
+
+- Our studio's footer at the end of *Settings* (phone) and *Updates and About* (Windows), with three buttons: Discord,
+  GitHub and email. Use them for help, bugs and ideas.
+- "What's new" shows plain sentences: no more web addresses or table marks in the text.
+
+**The robot**
+
+- Nothing new, only the version number. All three parts always have the same one.
+
 ## 1.6.6 (2027-01-01)
 
 First public release.

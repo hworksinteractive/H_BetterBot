@@ -18,7 +18,7 @@ import H_BuildRobotZip as builder  # noqa: E402
 import H_RobotZip_test as tests  # noqa: E402
 import H_VerifyRobotZip as verify  # noqa: E402
 
-VERSION = "1.6.6-rehearsal"
+VERSION = "1.6.7-rehearsal"
 SERVER = HERE.parent / "server"
 
 
