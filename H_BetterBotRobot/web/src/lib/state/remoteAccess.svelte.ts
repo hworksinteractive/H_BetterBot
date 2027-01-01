@@ -1,7 +1,7 @@
 import { toast } from 'svelte-sonner';
 import QRCode from 'qrcode';
 import * as api from '$lib/sdk';
-import type { AwayLink, Away, AwayOptions } from '$lib/sdk';
+import type { AwayLink, Away, AwayOptions, InUse } from '$lib/sdk';
 
 // Reaching the robot from away: its relay connection (asked every 5 s while the page is open), what callers from away
 // may use, and the connect link the apps scan. The link holds the robot's address and, with a relay, the relay's key;
@@ -9,6 +9,8 @@ import type { AwayLink, Away, AwayOptions } from '$lib/sdk';
 export class RemoteAccess {
 	status = $state<Away | null>(null);
 	options = $state<AwayOptions | null>(null);
+	/** Who has the camera or the controls right now. */
+	inUse = $state<InUse | null>(null);
 	link = $state<AwayLink | null>(null);
 	linkQr = $state('');
 	/** The page was opened through a relay: the robot answers 403 to everything on it. */
@@ -28,6 +30,7 @@ export class RemoteAccess {
 		try {
 			this.status = await api.getAway();
 			this.away = false;
+			this.inUse = await api.getInUse();
 		} catch (e) {
 			if ((e as { status?: number })?.status === 403) this.away = true;
 		}

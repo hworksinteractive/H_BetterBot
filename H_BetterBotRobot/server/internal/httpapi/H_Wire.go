@@ -54,8 +54,10 @@ type Cloud struct {
 }
 
 type Ssh struct {
-	Enabled bool     `json:"enabled"`
-	Keys    []SshKey `json:"keys"`
+	Enabled bool `json:"enabled"`
+	// Until is when an open one closes by itself.
+	Until time.Time `json:"until,omitempty,omitzero"`
+	Keys  []SshKey  `json:"keys"`
 }
 
 type SshKey struct {
@@ -65,7 +67,7 @@ type SshKey struct {
 }
 
 func sshOut(s device.SSHState) Ssh {
-	out := Ssh{Enabled: s.Enabled, Keys: make([]SshKey, 0, len(s.Keys))}
+	out := Ssh{Enabled: s.Enabled, Until: s.Until, Keys: make([]SshKey, 0, len(s.Keys))}
 	for _, k := range s.Keys {
 		out.Keys = append(out.Keys, SshKey(k))
 	}

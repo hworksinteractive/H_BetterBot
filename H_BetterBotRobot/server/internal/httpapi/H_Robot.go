@@ -100,7 +100,7 @@ func (rt routes) robot(api *fuego.Server) {
 func (rt routes) drive(api *fuego.Server) {
 	rb := driveRobot{control: rt.d.TerminalAddr, lights: rt.d.Lights, wheels: rt.d.Wheels}
 	if rt.d.Robot != nil {
-		rb.read = rt.d.Robot.Read
+		rb.read, rb.recent = rt.d.Robot.Read, rt.d.Robot.Recent
 	}
 	if rt.d.Commands != nil {
 		rb.dock = rt.d.Commands.Dock
@@ -110,6 +110,9 @@ func (rt routes) drive(api *fuego.Server) {
 	}
 	if rt.d.Update != nil {
 		rb.updating = func() bool { return rt.d.Update.Report().State == "applying" }
+	}
+	if !rt.d.SpecOnly {
+		go finishBrokenDrive(rb, rt.d.Logger)
 	}
 	fuego.Handle(api, "/drive", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rb := rb

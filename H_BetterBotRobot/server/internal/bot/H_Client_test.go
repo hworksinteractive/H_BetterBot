@@ -159,9 +159,18 @@ func TestPollReadsBothDumps(t *testing.T) {
 		nodePrintIot:   `{"srv":{"state":5},"cloud_conn":{"is_connected":true}}`,
 	})
 	r := New(f.client())
+	if _, ok := r.Recent(time.Hour); ok {
+		t.Error("a recent state before the first read")
+	}
 	st, err := r.Read()
 	if err != nil {
 		t.Fatal(err)
+	}
+	if last, ok := r.Recent(time.Minute); !ok || last.Battery != 87 {
+		t.Errorf("the state just read isn't the recent one: %+v %v", last, ok)
+	}
+	if _, ok := r.Recent(0); ok {
+		t.Error("an old state counts as recent")
 	}
 	if st.Battery != 87 || st.FanSpeed != "Strong" || st.RunState != "Sleeping" || !st.Charging || !st.Docked {
 		t.Fatalf("status block read wrong: %+v", st)
@@ -183,9 +192,13 @@ func TestPollReadsBothDumps(t *testing.T) {
 
 func TestPollWithoutAnswersKnowsNothing(t *testing.T) {
 	f := newFakeTerminal(t, nil)
-	st, err := New(f.client()).Read()
+	r := New(f.client())
+	st, err := r.Read()
 	if err != nil {
 		t.Fatal(err)
+	}
+	if _, ok := r.Recent(time.Hour); ok {
+		t.Error("an unanswered poll counts as a state")
 	}
 	if st.Battery != -1 || st.FaultsRead || st.HAState != "idle" || st.FanSpeed != "" {
 		t.Fatalf("an unanswered poll claims to know things: %+v", st)

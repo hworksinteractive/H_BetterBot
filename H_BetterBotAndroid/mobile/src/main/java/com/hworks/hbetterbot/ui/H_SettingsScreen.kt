@@ -488,7 +488,8 @@ private fun RobotAccessSection(vm: H_AppViewModel) {
         } else {
             SwitchRow(
                 if (state.enabled) "SSH is on" else "SSH is off",
-                "For developers: lets a PC with an allowed key log in to the robot and update its software. Turn it off when you are done.",
+                "For developers: lets a PC with an allowed key log in to the robot. Updates don't need it. " +
+                    (state.untilMs?.let { "It turns itself off on ${dayDate(it)} at ${clock(it)}." } ?: "Turn it off when you are done."),
                 state.enabled,
             ) { if (!working) vm.setSsh(it) }
             Spacer(Modifier.height(10.dp))

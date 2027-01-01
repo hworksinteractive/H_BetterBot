@@ -47,9 +47,11 @@ func cameraLive(w http.ResponseWriter, r *http.Request, signedOut func() bool, l
 		defer func() { <-cameraSlot }()
 	default:
 		logger.Debug("camera request rejected", "reason", "capture already active")
-		http.Error(w, "camera preview already in use", http.StatusConflict)
+		http.Error(w, "Somebody else is watching the camera right now.", http.StatusConflict)
 		return
 	}
+	using.set(&using.camera, remoteCaller(r))
+	defer using.clear(&using.camera)
 	session := cameraSession.Add(1)
 	w.Header().Set("X-Camera-Session", strconv.FormatUint(session, 10))
 	log := logger.With("camera_session", session)

@@ -17,6 +17,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import java.security.MessageDigest
+import java.time.Duration
 import java.util.concurrent.TimeUnit
 
 class H_UpdatesTest {
@@ -52,8 +53,7 @@ class H_UpdatesTest {
 
     @Test fun aCheckWithoutAnAnswerIsAskedOnceMore() = runBlocking {
         val server = MockWebServer().apply { start() }
-        val u = H_Updates(H_Updates.client().newBuilder().readTimeout(300, TimeUnit.MILLISECONDS).build(), "owner/hbb", "1.0.0",
-            apiBase = server.url("/").toString().trimEnd('/'))
+        val u = H_Updates(H_Updates.client(), "owner/hbb", "1.0.0", server.url("/").toString().trimEnd('/'), checkWithin = Duration.ofMillis(400))
         val silent = MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE)
         server.enqueue(silent)
         server.enqueue(MockResponse().setBody(release(server, "v1.0.1")))

@@ -925,6 +925,7 @@ public sealed partial class H_App : ApplicationContext
             updates = UpdatesSnapshot(),
         };
         form.PostState(JsonSerializer.Serialize(snapshot, PageJson));
+        TellRobotPage();
     }
 
     /// <summary>The robots of the last search, for Find and Set up robot.</summary>

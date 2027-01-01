@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/hworksinteractive/H_BetterBot/H_BetterBotRobot/server/internal/bot"
 )
@@ -25,7 +26,8 @@ type System struct {
 	fifos   fifoHold
 	bags    bagPrune
 
-	sshMu sync.Mutex // one change of authorized_keys or sshd_config at a time
+	sshMu   sync.Mutex // one change of authorized_keys or sshd_config at a time
+	sshSeen time.Time  // since when this program knows SSH open
 
 	pumpNoticeMu sync.Mutex
 	pumpNotice   string // a pump table change undone at start, for the page to show once

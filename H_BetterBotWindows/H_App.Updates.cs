@@ -74,9 +74,47 @@ public sealed partial class H_App
         await CheckForUpdatesAsync(byHand: true);
     }
 
-    async Task CheckForUpdatesAsync(bool byHand)
+    /// <summary>
+    /// The update buttons on the robot's own System page. That page only says one of these words: versions, files and
+    /// questions stay here, and what takes time or asks something opens on the app's own pages.
+    /// </summary>
+    public async void OnRobotPageMessage(string word)
+    {
+        if (page != H_Page.Robot) return;
+        switch (word)
+        {
+            case "updates": TellRobotPage(); break;
+            case "updates.check": await CheckForUpdatesAsync(byHand: true, onRobotPage: true); break;
+            case "updates.install": InstallAppUpdate(); break;
+            case "updates.robot":
+                OpenRobotUpdate();
+                AskAwayUpdate();
+                break;
+        }
+    }
+
+    void TellRobotPage()
+    {
+        if (page != H_Page.Robot) return;
+        form.TellRobotPage(JsonSerializer.Serialize(new
+        {
+            updates = new
+            {
+                checking,
+                message = updatesMessage,
+                lastChecked = LastChecked,
+                app = new { version = H_Updater.Installed, available = AppUpdate?.Version, installing },
+                robot = new { version = robot?.Status?.Version, available = RobotUpdateVersion(), locked = RobotUpdateLocked(), updating = awayUpdate == H_AwayUpdate.Working },
+            },
+        }, PageJson));
+    }
+
+    string? LastChecked => settings.LastUpdateCheck == default ? null : settings.LastUpdateCheck.ToLocalTime().ToString("MMM d, yyyy, h:mm tt", CultureInfo.InvariantCulture);
+
+    async Task CheckForUpdatesAsync(bool byHand, bool onRobotPage = false)
     {
         if (checking) return;
+        var stripShown = !laterThisRun && (stripApp != null || RobotUpdateVersion() != null);
         if (!byHand && (!settings.CheckForUpdates || DateTimeOffset.Now - settings.LastUpdateCheck < TimeSpan.FromHours(23))) return;
         if (!H_Updater.Enabled)
         {
@@ -96,7 +134,8 @@ public sealed partial class H_App
         }
         if (byHand) updatesMessage = releaseProblem ?? (AppUpdate == null ? $"H Better Bot {H_Updater.Installed} is the newest version." : null);
 
-        if (byHand) laterThisRun = false;
+        // the robot's page shows what was found right at the button; a strip coming up over it would only push it down
+        if (byHand) laterThisRun = onRobotPage && !stripShown;
         if (AppUpdate is { } update && (byHand || update.Version != settings.SkippedVersion))
         {
             stripApp = update.Version;
@@ -253,7 +292,7 @@ public sealed partial class H_App
         {
             checking,
             message = updatesMessage,
-            lastChecked = settings.LastUpdateCheck == default ? null : settings.LastUpdateCheck.ToLocalTime().ToString("MMM d, yyyy, h:mm tt", CultureInfo.InvariantCulture),
+            lastChecked = LastChecked,
             app = new
             {
                 version = H_Updater.Installed,

@@ -23,5 +23,12 @@ a button the robot then drives on, for up to 15 seconds per press. Drive it onto
 The switch goes off by itself when you disarm. With it on, nothing stops the robot at stairs or real obstacles, so never use
 it to force the robot through, or near stairs, children or pets.
 
+**The robot stands in a room after a drive.** When the connection drops, the robot stops. If it started on its dock, it
+drives back there by itself about a minute later. If you started the drive somewhere else, it stays where it is: send
+it home with **Dock**.
+
+**SSH is off again.** It turns itself off 24 hours after you switch it on (**System → SSH access**, at home only). Updates
+don't need it.
+
 **Something else.** Open an issue in this repository with what you did, what you expected, and the robot's version
-from **System → Software** on its page. Please never post passwords, setup texts or keys.
+from **System → Software updates** on its page. Please never post passwords, setup texts or keys.

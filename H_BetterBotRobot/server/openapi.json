@@ -335,6 +335,18 @@
 				],
 				"type": "object"
 			},
+			"InUse": {
+				"description": "InUse schema",
+				"properties": {
+					"camera": {
+						"$ref": "#/components/schemas/User"
+					},
+					"driving": {
+						"$ref": "#/components/schemas/User"
+					}
+				},
+				"type": "object"
+			},
 			"Map": {
 				"description": "Map schema",
 				"properties": {
@@ -987,6 +999,10 @@
 							"array",
 							"null"
 						]
+					},
+					"until": {
+						"format": "date-time",
+						"type": "string"
 					}
 				},
 				"required": [
@@ -1102,6 +1118,22 @@
 					"actions",
 					"points",
 					"running"
+				],
+				"type": "object"
+			},
+			"User": {
+				"properties": {
+					"away": {
+						"type": "boolean"
+					},
+					"since": {
+						"format": "date-time",
+						"type": "string"
+					}
+				},
+				"required": [
+					"away",
+					"since"
 				],
 				"type": "object"
 			},
@@ -2313,6 +2345,70 @@
 							"application/xml": {
 								"schema": {
 									"$ref": "#/components/schemas/OK"
+								}
+							}
+						},
+						"description": "OK"
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/HTTPError"
+								}
+							},
+							"application/xml": {
+								"schema": {
+									"$ref": "#/components/schemas/HTTPError"
+								}
+							}
+						},
+						"description": "Bad Request _(validation or deserialization error)_"
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/HTTPError"
+								}
+							},
+							"application/xml": {
+								"schema": {
+									"$ref": "#/components/schemas/HTTPError"
+								}
+							}
+						},
+						"description": "Internal Server Error _(panics)_"
+					}
+				},
+				"tags": [
+					"api"
+				]
+			}
+		},
+		"/api/home/in-use": {
+			"get": {
+				"operationId": "getInUse",
+				"parameters": [
+					{
+						"in": "header",
+						"name": "Accept",
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/InUse"
+								}
+							},
+							"application/xml": {
+								"schema": {
+									"$ref": "#/components/schemas/InUse"
 								}
 							}
 						},

@@ -3,6 +3,7 @@
 	import { toast } from 'svelte-sonner';
 	import * as api from '$lib/sdk';
 	import type { Ssh } from '$lib/sdk';
+	import { runDay, timeOf } from '$lib/robot/format';
 	import { Icon, Switch } from '$lib/kit';
 
 	let ssh = $state<Ssh | null>(null);
@@ -56,8 +57,13 @@
 	</div>
 	<div class="hb-card-body space-y-4">
 		{#if ssh}
-			<div class="flex items-center justify-between">
-				<label class="hb-label font-normal" for="ssh-switch">SSH on your home network</label>
+			<div class="flex items-center justify-between gap-4">
+				<div>
+					<label class="hb-label font-normal" for="ssh-switch">SSH on your home network</label>
+					<p class="text-muted-foreground text-xs">
+						{#if ssh.enabled && ssh.until}Turns itself off on {runDay(Date.parse(ssh.until))} at {timeOf(ssh.until)}.{:else}Turns itself off 24 hours after you switch it on.{/if} Updates don't need it.
+					</p>
+				</div>
 				<Switch id="ssh-switch" checked={ssh.enabled} disabled={busy === 'ssh'} onCheckedChange={turn} />
 			</div>
 			<hr class="hb-sep" />

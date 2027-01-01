@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { User } from '$lib/sdk';
 	import type { RemoteAccess } from '$lib/state/remoteAccess.svelte';
 	import { timeOf } from '$lib/robot/format';
 	import { ask } from '$lib/state/question.svelte';
@@ -41,6 +42,12 @@
 		{ key: 'camera', name: 'Camera from away', about: 'Lets the apps show the camera through the relay.' },
 		{ key: 'drive', name: 'Driving from away', about: 'Lets the apps drive the robot through the relay. Only drive when you know the way is clear.' }
 	] as const;
+	const from = (u: User) => `${u.away ? 'from away' : 'at home'}, since ${timeOf(u.since)}`;
+	// who has the camera or the controls this minute
+	const now = $derived([
+		...(r.inUse?.camera ? [`The camera is being watched ${from(r.inUse.camera)}.`] : []),
+		...(r.inUse?.driving ? [`The robot is being driven ${from(r.inUse.driving)}.`] : [])
+	]);
 
 	async function connect() {
 		if (await r.connect(setupText)) setupText = '';
@@ -77,6 +84,15 @@
 					placeholder="HBB1.…"
 					class="hb-input h-auto py-2 font-mono text-xs break-all"
 				></textarea>
+			</div>
+		{/if}
+		{#if r.inUse}
+			<div class="space-y-1 text-sm" aria-live="polite">
+				{#each now as words (words)}
+					<p class="flex items-center gap-2"><span class="hb-dot" data-tone="warn"></span>{words}</p>
+				{:else}
+					<p class="text-muted-foreground">Nobody is watching the camera or driving right now.</p>
+				{/each}
 			</div>
 		{/if}
 		{#if r.options}

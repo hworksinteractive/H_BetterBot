@@ -7,6 +7,8 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
@@ -24,6 +26,7 @@ import (
 type fakeControl struct {
 	mu     sync.Mutex
 	lines  []string
+	addr   string
 	hangUp bool // close the next connection once it has started manual mode
 }
 
@@ -52,7 +55,7 @@ func driveRigWith(t *testing.T, hold time.Duration, rb driveRobot, setup func())
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &fakeControl{}
+	f := &fakeControl{addr: ln.Addr().String()}
 	go func() {
 		for {
 			c, err := ln.Accept()
@@ -76,7 +79,8 @@ func driveRigWith(t *testing.T, hold time.Duration, rb driveRobot, setup func())
 		}
 	}()
 	oldHold := holdFor
-	oldIdle, oldCool, oldDock, oldWait := idleLimit, idleCooldown, dockAfter, stateWait
+	oldIdle, oldCool, oldDock, oldWait, oldMark := idleLimit, idleCooldown, dockAfter, stateWait, driveMark
+	driveMark = filepath.Join(t.TempDir(), "driving")
 	rb.control, holdFor = ln.Addr().String(), hold
 	if setup != nil {
 		setup()
@@ -110,7 +114,7 @@ func driveRigWith(t *testing.T, hold time.Duration, rb driveRobot, setup func())
 		held.s = driveSession{}
 		held.mu.Unlock()
 		holdFor = oldHold
-		idleLimit, idleCooldown, dockAfter, stateWait = oldIdle, oldCool, oldDock, oldWait
+		idleLimit, idleCooldown, dockAfter, stateWait, driveMark = oldIdle, oldCool, oldDock, oldWait, oldMark
 		isRemoteCaller = remoteCaller
 	})
 	return f, "ws" + strings.TrimPrefix(srv.URL, "http")
@@ -372,6 +376,112 @@ func TestASilentRobotIsUnknown(t *testing.T) {
 	time.Sleep(400 * time.Millisecond)
 	if fr.docked() != 0 {
 		t.Fatal("an unread robot was sent home")
+	}
+}
+
+// The real robot needs up to 3 s for one answer, longer than an arm waits. Not knowing where it stood must not leave it
+// out: a driver lost at home still gets it sent back to its dock.
+func TestASlowRobotIsStillSentHome(t *testing.T) {
+	fr := &fakeRobot{delay: 300 * time.Millisecond, state: bot.State{Docked: true, Charging: true, Battery: 100, HAState: "docked"}}
+	_, url := driveRigWith(t, 50*time.Millisecond, fr.rb(), func() {
+		asLocal()
+		stateWait, dockAfter = 50*time.Millisecond, 50*time.Millisecond
+	})
+	ws := dialArm(t, url, 0)
+	fr.set(bot.State{Battery: 100, HAState: "idle"}) // off its dock now
+	ws.UnderlyingConn().Close()
+	eventually(t, "sent home", func() bool { return fr.docked() == 1 })
+}
+
+// A state read moments ago answers at once what a fresh read would only know after the arm has given up waiting.
+func TestARecentStateCounts(t *testing.T) {
+	low := bot.State{Docked: true, Charging: true, Battery: 12, HAState: "docked"}
+	fr := &fakeRobot{delay: time.Second, state: low}
+	rb := fr.rb()
+	rb.recent = func(time.Duration) (bot.State, bool) { return low, true }
+	_, url := driveRigWith(t, time.Second, rb, func() { stateWait = 50 * time.Millisecond })
+	if msg := dialRefused(t, url); !strings.Contains(msg, "12%") {
+		t.Fatalf("refusal words: %q", msg)
+	}
+}
+
+// owed is what the drive mark says, "" without one.
+func owed() string {
+	mark, _ := os.ReadFile(driveMark)
+	return string(mark)
+}
+
+// The mark stands as long as somebody drives or the way home is owed, and goes with a deliberate end at home.
+func TestTheDriveMark(t *testing.T) {
+	fr := &fakeRobot{state: bot.State{Docked: true, Battery: 100, HAState: "docked"}}
+	_, url := driveRigWith(t, 100*time.Millisecond, fr.rb(), func() {
+		asLocal()
+		dockAfter = 200 * time.Millisecond
+	})
+	ws := dialArm(t, url, 0)
+	if owed() != markHome || using.now().Driving == nil || using.now().Driving.Away {
+		t.Fatalf("armed on the dock at home: mark %q, driving %+v", owed(), using.now().Driving)
+	}
+	send(t, ws, "disarm")
+	ws.Close()
+	eventually(t, "given back", func() bool { return owed() == "" && using.now().Driving == nil })
+
+	ws = dialArm(t, url, 0)
+	fr.set(bot.State{Battery: 100, HAState: "idle"})
+	ws.UnderlyingConn().Close()
+	time.Sleep(150 * time.Millisecond) // held, then left alone
+	if owed() != markHome {
+		t.Errorf("before its way home: mark %q", owed())
+	}
+	eventually(t, "sent home", func() bool { return fr.docked() == 1 && owed() == "" })
+
+	ws = dialArm(t, url, 0)
+	if owed() != markStay {
+		t.Errorf("armed off the dock at home: mark %q", owed())
+	}
+	send(t, ws, "disarm")
+	ws.Close()
+	eventually(t, "given back off the dock", func() bool { return owed() == "" })
+}
+
+// The program died in the middle of a drive: the next one leaves manual mode and sends the robot home, unless it was
+// driven at home from somewhere else than its dock.
+func TestABrokenDriveIsFinished(t *testing.T) {
+	for mark, docks := range map[string]int{markHome: 1, markStay: 0, "": 0} {
+		t.Run("owed "+mark, func(t *testing.T) {
+			fr := &fakeRobot{state: bot.State{Battery: 100, HAState: "idle"}}
+			rb := fr.rb()
+			f, _ := driveRigWith(t, time.Second, rb, func() { dockAfter = 50 * time.Millisecond })
+			rb.control = f.addr
+			if mark != "" {
+				os.WriteFile(driveMark, []byte(mark), 0o600)
+			}
+			finishBrokenDrive(rb, quietLog())
+			time.Sleep(300 * time.Millisecond)
+			stops := 1
+			if mark == "" {
+				stops = 0
+			}
+			if f.saw("remote_cmd 0") != stops || f.saw("stop_remote") != stops || fr.docked() != docks || owed() != "" {
+				t.Errorf("stops %d / %d, docks %d, mark %q", f.saw("remote_cmd 0"), f.saw("stop_remote"), fr.docked(), owed())
+			}
+		})
+	}
+}
+
+// The program is told to stop during a drive: the mark stays, so the next one brings the robot home.
+func TestStoppedDuringADriveKeepsTheMark(t *testing.T) {
+	fr := &fakeRobot{state: bot.State{Docked: true, Battery: 100, HAState: "docked"}}
+	_, url := driveRigWith(t, time.Minute, fr.rb(), func() {
+		asLocal()
+		dockAfter = time.Minute
+	})
+	ws := dialArm(t, url, 0)
+	defer ws.Close()
+	StopDriving()
+	defer func() { <-driveSlot }()
+	if owed() != markHome {
+		t.Errorf("mark %q", owed())
 	}
 }
 

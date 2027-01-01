@@ -104,6 +104,14 @@ export type Cloud = {
 export type Switch = {
     enabled: boolean;
 };
+export type User = {
+    away: boolean;
+    since: string;
+};
+export type InUse = {
+    camera?: User;
+    driving?: User;
+};
 export type Mqtt = {
     baseTopic: string;
     broker: string;
@@ -148,6 +156,7 @@ export type SshKey = {
 export type Ssh = {
     enabled: boolean;
     keys: SshKey[] | null;
+    until?: string;
 };
 export type SshKeyText = {
     key: string;
@@ -628,6 +637,25 @@ export function setCloud($switch: Switch, { accept }: {
             Accept: accept
         })
     })));
+}
+export function getInUse({ accept }: {
+    accept?: string;
+} = {}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: InUse;
+    } | {
+        status: 400;
+        data: HttpError;
+    } | {
+        status: 500;
+        data: HttpError;
+    }>("/api/home/in-use", {
+        ...opts,
+        headers: oazapfts.mergeHeaders(opts?.headers, {
+            Accept: accept
+        })
+    }));
 }
 export function getMqtt({ accept }: {
     accept?: string;

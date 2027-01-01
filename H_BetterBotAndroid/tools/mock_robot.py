@@ -96,7 +96,12 @@ camera_lag = {"session": 0, "ms": 0}
 remote_status = {"state": "connected", "since": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "server": "relay.example.org:443",
                  "runsSynced": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "runsSent": 2}
 # the System page's settings, kept while the mock runs; changed through the same calls as on the robot
-system_state = {"cloud": True, "ssh": False, "keys": [],
+def iso(at):
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(at))
+
+
+using = {"camera": None, "driving": None}  # who has it right now: {"away": bool, "since": iso}
+system_state = {"cloud": True, "ssh": False, "ssh_until": 0.0, "keys": [],
                 "mqtt": {"broker": "", "username": "", "hasPassword": False, "baseTopic": "hbetterbot", "discoveryPrefix": "homeassistant"}}
 # the robot's own settings: name, kind, value, options (a number: its most). Locked while the cloud is on.
 robot_settings = {
@@ -696,7 +701,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/home/cloud":
             return self.send_json({"enabled": system_state["cloud"], "connected": True, "bound": True})
         if path == "/api/home/ssh":
-            return self.send_json({"enabled": system_state["ssh"], "keys": list(system_state["keys"])})
+            until = {"until": iso(system_state["ssh_until"])} if system_state["ssh"] else {}
+            return self.send_json({"enabled": system_state["ssh"], "keys": list(system_state["keys"])} | until)
+        if path == "/api/home/in-use":
+            return self.send_json({k: v for k, v in using.items() if v})
         if path == "/api/home/mqtt":
             return self.send_json({**system_state["mqtt"], "connected": bool(system_state["mqtt"]["broker"])})
         if path == "/api/history":
@@ -1091,6 +1099,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(ok)
         if path == "/api/home/ssh":
             system_state["ssh"] = bool(b.get("enabled"))
+            system_state["ssh_until"] = time.time() + 24 * 3600
             log(f"SSH enabled={system_state['ssh']}")
             return self.send_json(ok)
         if path == "/api/home/ssh/keys":
@@ -1237,7 +1246,8 @@ class Handler(BaseHTTPRequestHandler):
         if forced["camera_off"]:
             return self.send_json({"error": "the camera is off for access from outside the home (System page, at home)"}, 403)
         if forced["camera_busy"] or not camera_busy.acquire(blocking=False):
-            return self.send_text("camera preview already in use", 409)
+            return self.send_text("Somebody else is watching the camera right now.", 409)
+        using["camera"] = {"away": getattr(self, "via_relay", False), "since": iso(time.time())}
         camera_sessions += 1
         session = camera_sessions
         started = time.time()
@@ -1273,6 +1283,7 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError) as e:
             reason = f"client disconnected ({e.__class__.__name__})"
         finally:
+            using["camera"] = None
             camera_busy.release()
             log(f"CAMERA #{session} ended: {reason}, {frames} frames, {time.time() - started:.1f} s")
 
@@ -1285,7 +1296,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"error": "driving is off for access from outside the home (System page, at home)"}, 403)
         if forced["drive_busy"] or not drive_busy.acquire(blocking=False):
             log("DRIVE refused: another remote session is active (409)")
-            return self.send_text("another remote session is active", 409)
+            return self.send_text("Somebody else is driving the robot right now.", 409)
         try:
             if time.time() >= drive_state["held_until"]:  # a resume is never refused
                 refusal = None
@@ -1309,6 +1320,7 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             with lock:
                 robot["command"] = "idle"
+            using["driving"] = None
             drive_busy.release()
 
     def ws_read(self, sock):
@@ -1363,6 +1375,7 @@ class Handler(BaseHTTPRequestHandler):
                 drive_state["last_drive"] = time.time()  # the idle clock carries over a resume
             drive_state["sock"] = sock
             self.ws_send(sock, "armed")
+            using["driving"] = {"away": getattr(self, "via_relay", False), "since": iso(time.time())}
             log(f"DRIVE armed ({first})" + (" (resumed, no start_remote)" if resumed else ""))
             moving = False
             light = False
@@ -1484,7 +1497,7 @@ def main():
     elif args.ours:
         robot_build["version"] = args.ours
     elif SHOWCASE:
-        robot_build["version"] = "1.7.0"
+        robot_build["version"] = "1.7.1"
     robot_build["fresh"] = args.fresh
     if args.no_robot_id:
         robot_build["id"] = ""

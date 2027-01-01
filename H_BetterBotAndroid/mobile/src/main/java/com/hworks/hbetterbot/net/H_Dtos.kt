@@ -251,7 +251,14 @@ data class H_RunDto(
 data class H_SshKey(val type: String = "", val key: String = "", val comment: String = "")
 
 @Serializable
-data class H_SshStatus(val enabled: Boolean = false, val keys: List<H_SshKey>? = null)
+data class H_SshStatus(
+    val enabled: Boolean = false,
+    val keys: List<H_SshKey>? = null,
+    /** When an open one turns itself off (robot 1.7.1 and later), as ISO 8601. */
+    val until: String? = null,
+) {
+    val untilMs: Long? get() = until?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() }
+}
 
 @Serializable
 data class H_EnabledRequest(val enabled: Boolean)

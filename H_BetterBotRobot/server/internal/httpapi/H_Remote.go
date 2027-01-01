@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"sync"
 	"time"
 
@@ -36,15 +38,16 @@ type driveRobot struct {
 	control   string // address of the robot's control port, for the manual-mode socket
 	lights    Lights
 	wheels    Wheels
-	read      func() (bot.State, error) // the state before arming, and before sending it home
-	dock      func() error              // for a session nobody brings home
-	armed     func()                    // a session took over (ends the custom passes)
-	updating  func() bool               // an update is going in: no new session
-	signedOut func() bool               // the password changed since this driver connected
+	recent    func(time.Duration) (bot.State, bool) // a state read moments ago, if there is one
+	read      func() (bot.State, error)             // the state before arming, and before sending it home
+	dock      func() error                          // for a session nobody brings home
+	armed     func()                                // a session took over (ends the custom passes)
+	updating  func() bool                           // an update is going in: no new session
+	signedOut func() bool                           // the password changed since this driver connected
 }
 
-// readState reads the robot but gives up after stateWait; known is false then, or when the robot didn't answer.
-func readState(rb driveRobot) (st bot.State, known bool) {
+// readState reads the robot but gives up after wait; known is false then, or when the robot didn't answer.
+func readState(rb driveRobot, wait time.Duration) (st bot.State, known bool) {
 	if rb.read == nil {
 		return bot.State{}, false
 	}
@@ -60,9 +63,19 @@ func readState(rb driveRobot) (st bot.State, known bool) {
 	select {
 	case r := <-got:
 		return r.st, r.err == nil && r.st.FaultsRead // a read that got nothing is no error
-	case <-time.After(stateWait):
+	case <-time.After(wait):
 		return bot.State{}, false
 	}
+}
+
+// stateToArm is the state somebody waits for before the controls are theirs: one from the last seconds when there is one.
+func stateToArm(rb driveRobot) (st bot.State, known bool) {
+	if rb.recent != nil {
+		if st, ok := rb.recent(stateAge); ok {
+			return st, true
+		}
+	}
+	return readState(rb, stateWait)
 }
 
 // isRemoteCaller is remoteCaller; tests swap it (their loopback calls all look remote).
@@ -203,7 +216,9 @@ var (
 	holdFor       = 20 * time.Second       // manual mode kept (stopped) for a driver whose connection dropped
 
 	armBatteryMin = 20                      // on the dock below this, driving off waits for the charge
-	stateWait     = 1500 * time.Millisecond // for the battery read before arming; slower counts as unknown
+	stateAge      = 12 * time.Second        // a state this young is good enough to arm on
+	stateWait     = 1500 * time.Millisecond // for a read before arming; slower counts as unknown
+	homeWait      = 10 * time.Second        // for the read before Dock, which nobody waits for
 	idleLimit     = 15 * time.Minute        // no drive word this long: the session ends
 	idleCooldown  = 16 * time.Second        // arms refused after that end, or an older app's reconnect starts it again
 	dockAfter     = 30 * time.Second        // a session nobody brings home: Dock this long after it ended
@@ -211,7 +226,7 @@ var (
 
 // driveSession is what one drive session keeps across reconnects.
 type driveSession struct {
-	dockedAtArm bool      // on the dock when armed: a lost or forgotten session sends it back
+	dockedAtArm bool      // on the dock when armed, or not known: a lost or forgotten session sends it back
 	remote      bool      // driven from outside the home at some point: any end sends it back
 	lastDrive   time.Time // the last drive word, for the idle limit
 }
@@ -260,6 +275,55 @@ func StopDriving() {
 	}
 }
 
+// driveMark stands while a drive is under way or its way home is still owed, so a program that finds it at its start was
+// stopped in the middle. In the robot's memory, not on its disk: a restart of the robot ends manual mode anyway.
+var driveMark = filepath.Join(os.TempDir(), "hbetterbot-driving")
+
+const markHome, markStay = "home", "stay" // what is owed once nobody drives any more
+
+func setMark(s driveSession, log *slog.Logger) {
+	owed := markStay
+	if s.dockedAtArm || s.remote {
+		owed = markHome
+	}
+	if err := os.WriteFile(driveMark, []byte(owed), 0o600); err != nil {
+		log.Warn("drive mark", "err", err)
+	}
+}
+
+func clearMark() { _ = os.Remove(driveMark) }
+
+// finishBrokenDrive ends a drive this program was stopped in the middle of (a crash, a kill). The robot stops its wheels
+// by itself after two seconds without a driver, but it would stay out in manual mode.
+func finishBrokenDrive(rb driveRobot, log *slog.Logger) {
+	owed, err := os.ReadFile(driveMark)
+	if err != nil {
+		return
+	}
+	ctl, err := net.DialTimeout("tcp", rb.control, time.Second)
+	for tries := 0; err != nil && tries < 30; tries++ {
+		time.Sleep(2 * time.Second) // the robot's own program may be starting too
+		ctl, err = net.DialTimeout("tcp", rb.control, time.Second)
+	}
+	if err != nil {
+		log.Warn("a broken drive could not be ended", "err", err)
+		return
+	}
+	held.mu.Lock()
+	defer held.mu.Unlock()
+	if held.conn != nil || len(driveSlot) > 0 {
+		ctl.Close()
+		return // driven again already
+	}
+	stopRemote(ctl)
+	log.Info("manual control ended", "why", "H Better Bot was stopped during a drive")
+	if string(owed) == markHome {
+		dockLaterLocked(rb, "H Better Bot was stopped during a drive", log)
+	} else {
+		clearMark()
+	}
+}
+
 // enterManual resumes held manual mode (with its session) or starts it with fresh.
 // Under held.mu, so a hold that expires right now can never stop a session that has
 // just started, and a pending Dock is called off before anything moves.
@@ -304,15 +368,18 @@ func hold(ctl net.Conn, s driveSession, rb driveRobot, log *slog.Logger) {
 		log.Info("manual control ended", "why", "the driver did not come back")
 		if s.dockedAtArm || s.remote {
 			dockLaterLocked(rb, "the driver did not come back", log)
+		} else {
+			clearMark()
 		}
 	})
 }
 
 // dockLaterLocked sends the robot back to its dock after dockAfter, unless a session
 // takes it first, it is already docked or it is doing something else by then (a
-// clean started meanwhile). One try, logged. The caller holds held.mu.
+// clean started meanwhile). Logged. The caller holds held.mu.
 func dockLaterLocked(rb driveRobot, why string, log *slog.Logger) {
 	if rb.dock == nil {
+		clearMark()
 		return
 	}
 	if held.dock != nil {
@@ -320,13 +387,18 @@ func dockLaterLocked(rb driveRobot, why string, log *slog.Logger) {
 	}
 	var t *time.Timer
 	t = time.AfterFunc(dockAfter, func() {
+		// read before the lock: a slow answer must not keep a new driver waiting
+		st, known := readState(rb, homeWait)
+		if !known {
+			st, known = readState(rb, homeWait)
+		}
 		held.mu.Lock()
 		defer held.mu.Unlock()
 		if held.dock != t || held.conn != nil || len(driveSlot) > 0 {
 			return // called off, or someone drives again
 		}
 		held.dock = nil
-		st, known := readState(rb)
+		clearMark()
 		switch {
 		case !known:
 			log.Info("dock skipped", "why", "robot state unknown")
@@ -348,7 +420,7 @@ func remoteDrive(w http.ResponseWriter, r *http.Request, rb driveRobot, log *slo
 	case driveSlot <- struct{}{}:
 		defer func() { <-driveSlot }()
 	default:
-		http.Error(w, "another remote session is active", http.StatusConflict)
+		http.Error(w, "Somebody else is driving the robot right now.", http.StatusConflict)
 		return
 	}
 	// A resume is never refused: the driver is out there with the robot already off
@@ -370,7 +442,7 @@ func remoteDrive(w http.ResponseWriter, r *http.Request, rb driveRobot, log *slo
 			refuseDrive(w, "An update is being installed. Drive again when it is done.")
 			return
 		}
-		st, known = readState(rb)
+		st, known = stateToArm(rb)
 		if known && st.Docked && st.Battery >= 0 && st.Battery < armBatteryMin {
 			refuseDrive(w, fmt.Sprintf("The battery is at %d%%. Driving off the dock waits until it has charged to %d%%.", st.Battery, armBatteryMin))
 			log.Info("drive refused", "why", "low battery on the dock", "battery", st.Battery)
@@ -390,15 +462,18 @@ func remoteDrive(w http.ResponseWriter, r *http.Request, rb driveRobot, log *slo
 	if err != nil || (!quiet && string(data) != "arm") {
 		return
 	}
-	ctl, resumed, sess, err := enterManual(rb.control, driveSession{dockedAtArm: known && st.Docked, remote: isRemoteCaller(r), lastDrive: time.Now()})
+	ctl, resumed, sess, err := enterManual(rb.control, driveSession{dockedAtArm: !known || st.Docked, remote: isRemoteCaller(r), lastDrive: time.Now()})
 	if err != nil {
 		return
 	}
 	// A deliberate end (disarm word, clean close, a robot write failing) leaves manual
 	// mode at once; a dropped connection holds it for the driver to come back. A session
 	// nobody brings home (lost, forgotten, or driven from away) sends the robot back.
-	lost, idleEnd, why := false, false, "disarmed"
+	setMark(sess, log)
+	using.set(&using.driving, sess.remote)
+	lost, idleEnd, stopping, why := false, false, false, "disarmed"
 	defer func() {
+		using.clear(&using.driving)
 		// a stop that can't be written: nothing to hold, stopRemote tries over a new connection
 		keep := lost && writeRemote(ctl, remoteNode+"remote_cmd 0\r\n") == nil
 		if keep {
@@ -409,8 +484,10 @@ func remoteDrive(w http.ResponseWriter, r *http.Request, rb driveRobot, log *slo
 			if idleEnd {
 				held.idleEnded = time.Now()
 			}
-			if ((idleEnd || lost) && sess.dockedAtArm) || sess.remote {
-				dockLaterLocked(rb, why, log)
+			if ((idleEnd || lost || stopping) && sess.dockedAtArm) || sess.remote {
+				dockLaterLocked(rb, why, log) // while the program stops, the mark leaves it to the next start
+			} else {
+				clearMark()
 			}
 			held.mu.Unlock()
 		}
@@ -465,7 +542,7 @@ func remoteDrive(w http.ResponseWriter, r *http.Request, rb driveRobot, log *slo
 	for {
 		select {
 		case <-endDrive:
-			why = "H Better Bot is stopping"
+			stopping, why = true, "H Better Bot is stopping"
 			return
 		case <-idle.C:
 			if left := time.Until(sess.lastDrive.Add(idleLimit)); left > 0 {

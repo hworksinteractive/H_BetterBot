@@ -22,6 +22,7 @@ import okhttp3.Request
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
+import java.time.Duration
 
 /** A newer app on the project's GitHub releases page. */
 data class H_AppRelease(
@@ -64,7 +65,10 @@ class H_Updates(
     private val repo: String,
     private val installed: String,
     private val apiBase: String = "https://api.github.com",
+    checkWithin: Duration = Duration.ofSeconds(12),
 ) {
+    /** A check is one short answer: somebody watches "Checking…" meanwhile, so a silent line doesn't get a download's patience. */
+    private val checking = http.newBuilder().callTimeout(checkWithin).build()
     private val json = Json { ignoreUnknownKeys = true; explicitNulls = false; coerceInputValues = true }
 
     val enabled: Boolean get() = repo.isNotBlank()
@@ -92,7 +96,7 @@ class H_Updates(
         H_AppRelease(version, release.body.orEmpty().trim(), release.page, apk.url, apk.name, apk.size, sums.url, release.published.orEmpty())
     }
 
-    private suspend fun ask(request: Request): String = http.newCall(request).await().use { r ->
+    private suspend fun ask(request: Request): String = checking.newCall(request).await().use { r ->
         if (!r.isSuccessful) throw H_GitHubAnswer(r.code)
         r.body?.string().orEmpty()
     }

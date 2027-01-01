@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/crypto/ssh"
 )
@@ -90,8 +91,9 @@ Match User backup
 `
 
 func TestSshdConfigBlock(t *testing.T) {
-	on := sshdConfigWith(stockSshd, true, true)
-	want := sshBlockStart + "\nListenAddress 0.0.0.0\nPasswordAuthentication no\nChallengeResponseAuthentication no\nPermitRootLogin no\n" + sshBlockEnd + "\nInclude"
+	until := time.Date(2027, 1, 2, 17, 30, 0, 0, time.UTC)
+	on := sshdConfigWith(stockSshd, true, true, until)
+	want := sshBlockStart + "\n" + sshUntilLine + "2027-01-02T17:30:00Z\nListenAddress 0.0.0.0\nPasswordAuthentication no\nChallengeResponseAuthentication no\nPermitRootLogin no\n" + sshBlockEnd + "\nInclude"
 	if !strings.HasPrefix(on, want) {
 		t.Fatalf("the block is not the first lines:\n%s", on)
 	}
@@ -101,29 +103,32 @@ func TestSshdConfigBlock(t *testing.T) {
 	if !strings.HasSuffix(on, "\tForceCommand internal-sftp\n") || !strings.Contains(on, "PasswordAuthentication yes") {
 		t.Errorf("the rest of the file must stay as it was:\n%s", on)
 	}
-	if again := sshdConfigWith(on, true, true); again != on {
+	if again := sshdConfigWith(on, true, true, until); again != on {
 		t.Errorf("not the same when applied twice:\n%s", again)
 	}
-	off := sshdConfigWith(on, false, true)
+	off := sshdConfigWith(on, false, true, until)
 	if sshdOnNetwork(off) || !strings.Contains(off, "ListenAddress 127.0.0.1") || strings.Count(off, sshBlockStart) != 1 {
 		t.Errorf("off:\n%s", off)
 	}
 	if !sshdOnNetwork(on) {
 		t.Error("on is not read back as on")
 	}
-	plain := sshdConfigWith(on, false, false)
+	if !sshUntil(on).Equal(until) || !sshUntil(off).IsZero() {
+		t.Errorf("the end: on %v, off %v", sshUntil(on), sshUntil(off))
+	}
+	plain := sshdConfigWith(on, false, false, until)
 	if strings.Contains(plain, "PermitRootLogin no") || !strings.HasPrefix(plain, sshBlockStart+"\nListenAddress 127.0.0.1\n"+sshBlockEnd+"\n") {
 		t.Errorf("without hardening:\n%s", plain)
 	}
-	if got := sshdConfigWith("ListenAddress 0.0.0.0\r\nPort 22\r\n", false, true); strings.Contains(got, "\r") || strings.Contains(got, "0.0.0.0") {
+	if got := sshdConfigWith("ListenAddress 0.0.0.0\r\nPort 22\r\n", false, true, until); strings.Contains(got, "\r") || strings.Contains(got, "0.0.0.0") {
 		t.Errorf("CRLF file:\n%q", got)
 	}
 }
 
-// The switch end to end with fake sudo / sshd / systemctl (Linux only): sshd
-// refusing the new file keeps SSH as it was when opening, closing still closes
-// without the hardening, and a file sshd refuses either way is never written.
-func TestSetSSHEnabledChecksFirst(t *testing.T) {
+// fakeSshd is a System over a stock sshd_config with fake sudo / sshd / systemctl (Linux only). HBB_SSHD_REJECT is what
+// its sshd refuses in a config.
+func fakeSshd(t *testing.T) *System {
+	t.Helper()
 	if runtime.GOOS != "linux" {
 		t.Skip("needs a shell (the golang container)")
 	}
@@ -142,8 +147,14 @@ func TestSetSSHEnabledChecksFirst(t *testing.T) {
 	sshFiles.Config = filepath.Join(dir, "sshd_config")
 	t.Cleanup(func() { sshFiles = old })
 	os.WriteFile(sshFiles.Config, []byte(stockSshd), 0o644)
-	s := New(nil, nil)
+	return New(nil, nil)
+}
 
+// The switch end to end with a fake sshd: sshd
+// refusing the new file keeps SSH as it was when opening, closing still closes
+// without the hardening, and a file sshd refuses either way is never written.
+func TestSetSSHEnabledChecksFirst(t *testing.T) {
+	s := fakeSshd(t)
 	if err := s.SetSSHEnabled(true); err != nil || !s.SSH().Enabled {
 		t.Fatalf("on: %v, enabled %v", err, s.SSH().Enabled)
 	}
@@ -154,7 +165,7 @@ func TestSetSSHEnabledChecksFirst(t *testing.T) {
 
 	// This sshd refuses a line: opening is refused and the file stays; closing still closes.
 	t.Setenv("HBB_SSHD_REJECT", "ChallengeResponseAuthentication")
-	os.WriteFile(sshFiles.Config, []byte(sshdConfigWith(stockSshd, false, false)), 0o644)
+	os.WriteFile(sshFiles.Config, []byte(sshdConfigWith(stockSshd, false, false, time.Now().Add(time.Hour))), 0o644)
 	before, _ := os.ReadFile(sshFiles.Config)
 	if err := s.SetSSHEnabled(true); err == nil || !strings.Contains(err.Error(), "SSH was not changed") {
 		t.Errorf("on with a refused config: %v", err)
@@ -162,19 +173,71 @@ func TestSetSSHEnabledChecksFirst(t *testing.T) {
 	if after, _ := os.ReadFile(sshFiles.Config); string(after) != string(before) || s.SSH().Enabled {
 		t.Errorf("a refused config was written:\n%s", after)
 	}
-	os.WriteFile(sshFiles.Config, []byte(sshdConfigWith(stockSshd, true, false)), 0o644)
+	os.WriteFile(sshFiles.Config, []byte(sshdConfigWith(stockSshd, true, false, time.Now().Add(time.Hour))), 0o644)
 	if err := s.SetSSHEnabled(false); err != nil || s.SSH().Enabled {
 		t.Errorf("off while sshd refuses the hardening: %v, enabled %v", err, s.SSH().Enabled)
 	}
 
 	t.Setenv("HBB_SSHD_REJECT", "ListenAddress")
-	os.WriteFile(sshFiles.Config, []byte(sshdConfigWith(stockSshd, true, true)), 0o644)
+	os.WriteFile(sshFiles.Config, []byte(sshdConfigWith(stockSshd, true, true, time.Now().Add(time.Hour))), 0o644)
 	before, _ = os.ReadFile(sshFiles.Config)
 	if err := s.SetSSHEnabled(false); err == nil || !strings.Contains(err.Error(), "SSH was not changed") {
 		t.Errorf("off with every config refused: %v", err)
 	}
 	if after, _ := os.ReadFile(sshFiles.Config); string(after) != string(before) {
 		t.Errorf("a config sshd refused was written:\n%s", after)
+	}
+}
+
+// An open SSH closes 24 hours after it was switched on, also when the program was started again in between.
+func TestSSHClosesByItself(t *testing.T) {
+	s := fakeSshd(t)
+	check := func(s *System, now time.Time, open bool, when string) {
+		t.Helper()
+		if err := s.closeSSHInTime(now); err != nil {
+			t.Fatalf("%s: %v", when, err)
+		}
+		if got := s.SSH(); got.Enabled != open || got.Until.IsZero() == open {
+			t.Errorf("%s: open %v until %v, want open %v", when, got.Enabled, got.Until, open)
+		}
+	}
+	now := time.Now()
+	os.WriteFile(sshFiles.Config, []byte("ListenAddress 127.0.0.1\n"), 0o644)
+	check(s, now, false, "never switched on")
+	if err := s.SetSSHEnabled(true); err != nil {
+		t.Fatal(err)
+	}
+	until := s.SSH().Until
+	if d := until.Sub(now); d < sshOpenFor-time.Minute || d > sshOpenFor+time.Minute {
+		t.Errorf("open for %v", d)
+	}
+	check(s, until.Add(-time.Minute), true, "a minute before its end")
+	started := New(nil, nil)
+	check(started, until.Add(-2*time.Hour), true, "after a restart")
+	check(started, until, false, "at its end")
+
+	// opened by a version that set no end: it counts from now on
+	os.WriteFile(sshFiles.Config, []byte("ListenAddress 0.0.0.0\n"+stockSshd), 0o644)
+	old := New(nil, nil)
+	check(old, now, true, "opened by an older version")
+	check(old, now.Add(sshOpenFor+time.Minute), false, "a day later")
+}
+
+// A robot whose clock is days behind after a start neither closes SSH at once nor keeps it open for ever.
+func TestSSHClosesWithAClockBehind(t *testing.T) {
+	s := fakeSshd(t)
+	if err := s.SetSSHEnabled(true); err != nil {
+		t.Fatal(err)
+	}
+	s = New(nil, nil)
+	behind := time.Now().Add(-90 * 24 * time.Hour)
+	for _, after := range []time.Duration{0, sshOpenFor - time.Minute} {
+		if err := s.closeSSHInTime(behind.Add(after)); err != nil || !s.SSH().Enabled {
+			t.Errorf("%v after the start: closed already, %v", after, err)
+		}
+	}
+	if err := s.closeSSHInTime(behind.Add(sshOpenFor + time.Minute)); err != nil || s.SSH().Enabled {
+		t.Errorf("a day after the start: still open, %v", err)
 	}
 }
 

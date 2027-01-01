@@ -3,6 +3,28 @@
 All notable changes to H Better Bot are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 The robot software, the phone app and the Windows app share one version number and belong together: update all three.
 
+## 1.7.1 (2027-01-01)
+
+**The Windows app**
+
+- The robot's System page starts with **Software updates**: the version of the robot and of the app, Check for updates,
+  What's new and the update buttons, like in the phone app's Settings. Updates and About keeps them too.
+
+**The robot**
+
+- Driving: when the connection drops while you drive, the robot stops within a second, and if it started on its dock it
+  drives back there by itself about a minute later. Before, a slow answer inside the robot could leave it standing in the
+  room. It also finds its way back after a restart of our software in the middle of a drive.
+- The System page shows when somebody away from home is watching the camera or driving, and since when.
+- SSH turns itself off 24 hours after you switch it on. Updates never need it. If it was on before this update, it goes off
+  24 hours after it.
+- Camera or driving already taken: the message now says that somebody else is using it.
+
+**The phone app**
+
+- Settings shows when SSH turns itself off.
+- Check now gives up sooner when GitHub doesn't answer, instead of searching for a long time.
+
 ## 1.7.0 (2027-01-01)
 
 **The phone app and the Windows app**

@@ -42,7 +42,8 @@ your relay stay; you type its password once more.
   it to maximize.
 - The menu has **Set up robot**, **Find another robot**, **Open in Chrome** (or **Open in browser** when Chrome isn't
   installed), **Sign out**, **Pictures and videos**, **Start with Windows**, **Check for updates**, **About** and **Quit**.
-- Below: the robot's own page, the same one your browser shows.
+- Below: the robot's own page, the same one your browser shows. Inside the app its **System** page also has the update
+  buttons for the app and the robot.
 - If the robot doesn't answer, the app says so instead of showing an error page, and tries again every few seconds.
 - **Sign out** forgets the robot's password on this PC and shows the app's sign-in again.
 - Closing the window keeps the app running next to the clock. **Quit** ends it.
@@ -96,7 +97,8 @@ download is checked against the project's signature before it is used; a downloa
 away and nothing changes.
 
 When the robot runs an older version than the newest release, the strip says **H Better Bot x is ready
-for the robot** with **Update the robot**, and the **Updates and About** page shows it under **Robot software**.
+for the robot** with **Update the robot**, and the **Updates and About** page shows it under **Robot software**. The robot's
+**System** page has the same buttons under **Software updates**, once the robot runs 1.7.1 or newer.
 At home, Update the robot opens **Set up robot**: the PC downloads and checks the files and installs them as above. Away
 from home the robot is asked to download and install the update itself. See [Updates](updates.md).
 

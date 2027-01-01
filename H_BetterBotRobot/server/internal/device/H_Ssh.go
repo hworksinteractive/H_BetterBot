@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 
 	"golang.org/x/crypto/ssh"
 
@@ -24,7 +25,11 @@ var sshFiles = struct{ Dir, Keys, Config string }{
 const (
 	sshBlockStart = "# H Better Bot: managed by the robot's page, keep at the top"
 	sshBlockEnd   = "# H Better Bot: end"
+	sshUntilLine  = "# H Better Bot: open until "
 )
+
+// sshOpenFor is how long SSH stays open once it is switched on. Nothing in H Better Bot needs it, updates neither.
+const sshOpenFor = 24 * time.Hour
 
 type AuthKey struct {
 	Type    string `json:"type"`
@@ -33,13 +38,18 @@ type AuthKey struct {
 }
 
 type SSHState struct {
-	Enabled bool      `json:"enabled"` // sshd listens on the network, not only on the robot itself
-	Keys    []AuthKey `json:"keys"`
+	Enabled bool      // sshd listens on the network, not only on the robot itself
+	Until   time.Time // when an open one closes by itself (zero = not known yet)
+	Keys    []AuthKey
 }
 
 func (s *System) SSH() SSHState {
 	cfg, _ := os.ReadFile(sshFiles.Config)
-	return SSHState{Enabled: sshdOnNetwork(string(cfg)), Keys: readKeys()}
+	state := SSHState{Enabled: sshdOnNetwork(string(cfg)), Keys: readKeys()}
+	if state.Enabled {
+		state.Until = sshUntil(string(cfg))
+	}
+	return state
 }
 
 // keyTypes are the plain public keys sshd takes; certificates and DSA are not offered.
@@ -151,21 +161,26 @@ func writeKeys(lines []string) error {
 	return safefile.Write(sshFiles.Keys, []byte(data), 0o600)
 }
 
-// SetSSHEnabled opens sshd to the network (keys only) or closes it to the robot itself. sshd checks the new file
+// SetSSHEnabled opens sshd to the network (keys only) for sshOpenFor or closes it to the robot itself. sshd checks the new file
 // first, and SSH is never opened on one it refused; closing still goes through, without the hardening lines if this
 // sshd refuses those.
 func (s *System) SetSSHEnabled(on bool) error {
 	s.sshMu.Lock()
 	defer s.sshMu.Unlock()
+	return s.setSSHLocked(on)
+}
+
+func (s *System) setSSHLocked(on bool) error {
 	cur, err := os.ReadFile(sshFiles.Config)
 	if err != nil {
 		return err
 	}
-	next := sshdConfigWith(string(cur), on, true)
+	until := time.Now().Add(sshOpenFor)
+	next := sshdConfigWith(string(cur), on, true, until)
 	err = checkSshd(next)
 	if err != nil && !on {
 		// an older sshd may not know a hardening line; closing goes ahead without them
-		next = sshdConfigWith(string(cur), false, false)
+		next = sshdConfigWith(string(cur), false, false, until)
 		err = checkSshd(next)
 	}
 	if err != nil {
@@ -174,7 +189,53 @@ func (s *System) SetSSHEnabled(on bool) error {
 	if err := writeAsRoot(sshFiles.Config, []byte(next)); err != nil {
 		return err
 	}
+	s.sshSeen = time.Now()
 	return runCmd("sudo", "systemctl", "restart", "sshd")
+}
+
+// WatchSSH closes an open SSH when its time is up, until stop.
+func (s *System) WatchSSH(stop <-chan struct{}) {
+	next := time.NewTimer(0)
+	defer next.Stop()
+	for {
+		select {
+		case <-stop:
+			return
+		case <-next.C:
+		}
+		wait := time.Minute
+		if err := s.closeSSHInTime(time.Now()); err != nil {
+			s.lg.Warn("SSH could not be closed by itself", "err", err)
+			wait = time.Hour
+		}
+		next.Reset(wait)
+	}
+}
+
+// closeSSHInTime closes SSH at the end that stands in the file, which a restart of the robot keeps. One without an end
+// (opened by an older version) gets it now. After a start the robot's clock may still be behind, so sshOpenFor of this
+// program's own time ends it too.
+func (s *System) closeSSHInTime(now time.Time) error {
+	s.sshMu.Lock()
+	defer s.sshMu.Unlock()
+	cfg, err := os.ReadFile(sshFiles.Config)
+	if err != nil || !sshdOnNetwork(string(cfg)) {
+		s.sshSeen = time.Time{}
+		return nil // nothing open (a PC in development has no such file)
+	}
+	if s.sshSeen.IsZero() {
+		s.sshSeen = now
+	}
+	until := sshUntil(string(cfg))
+	switch {
+	case until.IsZero():
+		s.lg.Info("SSH is open, it closes by itself", "in", sshOpenFor.String())
+		return s.setSSHLocked(true)
+	case !now.Before(until) || now.Sub(s.sshSeen) >= sshOpenFor:
+		s.lg.Info("SSH closed by itself", "after", sshOpenFor.String())
+		return s.setSSHLocked(false)
+	}
+	return nil
 }
 
 // checkSshd runs sshd -t on a config before it is put in place.
@@ -203,15 +264,25 @@ func sshdOnNetwork(config string) bool {
 	return false
 }
 
-// sshdConfigWith puts our block first: the listen address and, with harden, no passwords and no root logins (keys
-// for wlab only). sshd takes the first value of a keyword, so the block wins over an Include or a later "yes" and is
-// never inside a Match. Every other ListenAddress line goes, since that keyword adds addresses.
-func sshdConfigWith(config string, on, harden bool) string {
-	listen := "ListenAddress 127.0.0.1"
-	if on {
-		listen = "ListenAddress 0.0.0.0"
+// sshUntil is the end our block names, zero without one.
+func sshUntil(config string) time.Time {
+	for _, ln := range strings.Split(config, "\n") {
+		if at, ok := strings.CutPrefix(strings.TrimSpace(ln), sshUntilLine); ok {
+			until, _ := time.Parse(time.RFC3339, at)
+			return until
+		}
 	}
-	block := []string{sshBlockStart, listen}
+	return time.Time{}
+}
+
+// sshdConfigWith puts our block first: the listen address, until when an open one stays open and, with harden, no
+// passwords and no root logins (keys for wlab only). sshd takes the first value of a keyword, so the block wins over an Include or a later "yes" and is
+// never inside a Match. Every other ListenAddress line goes, since that keyword adds addresses.
+func sshdConfigWith(config string, on, harden bool, until time.Time) string {
+	block := []string{sshBlockStart, "ListenAddress 127.0.0.1"}
+	if on {
+		block = []string{sshBlockStart, sshUntilLine + until.UTC().Format(time.RFC3339), "ListenAddress 0.0.0.0"}
+	}
 	if harden {
 		block = append(block, "PasswordAuthentication no", "ChallengeResponseAuthentication no", "PermitRootLogin no")
 	}

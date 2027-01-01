@@ -203,6 +203,7 @@ func run(cfg startup.Settings, configPath string, updater *software.Installer, l
 	go plans.Run(stop)
 	go updater.RunChecks(stop) // 2 minutes after the start, then daily; only with a release repository
 	go remote.Run(stop)
+	go sys.WatchSSH(stop)
 
 	log.Info("H Better Bot starting", "version", version, "robot", cfg.TerminalAddr, "broker", cfg.BrokerURL, "deviceId", cfg.DeviceID)
 	if err := bridge.Run(stop); err != nil {

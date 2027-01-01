@@ -23,8 +23,8 @@ android {
         applicationId = "com.hworks.hbetterbot"
         minSdk = 26
         targetSdk = 34
-        versionCode = 29
-        versionName = "1.7.0"
+        versionCode = 30
+        versionName = "1.7.1"
         // Where updates come from: "owner/repo" on GitHub (gradle.properties); blank = no update checks in this build.
         buildConfigField("String", "UPDATE_REPO", "\"${providers.gradleProperty("hbb.updateRepo").getOrElse("")}\"")
     }

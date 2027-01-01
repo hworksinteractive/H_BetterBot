@@ -230,6 +230,13 @@ class H_CameraAndApiTest {
         assertEquals("abc", api.token)
     }
 
+    @Test fun sshSaysWhenItTurnsItselfOff() {
+        val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+        fun read(body: String) = json.decodeFromString(H_SshStatus.serializer(), body)
+        assertEquals(1798911240123, read("""{"enabled":true,"until":"2027-01-02T17:34:00.123Z","keys":[]}""").untilMs)
+        assertEquals(null, read("""{"enabled":true,"keys":[]}""").untilMs) // a robot before 1.7.1
+    }
+
     @Test fun aRobotSettingIsChangedByItsKey() = runBlocking {
         val drying = """{"key":"dry_duration","name":"Drying Duration","kind":"choice","on":true,"value":"4 h","number":4,"options":[{"label":"2 h","value":2},{"label":"4 h","value":4}],"locked":false}"""
         server.enqueue(MockResponse().setBody("[$drying]"))

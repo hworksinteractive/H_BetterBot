@@ -1,6 +1,10 @@
 package bot
 
-import "fmt"
+import (
+	"fmt"
+	"sync"
+	"time"
+)
 
 // Robot reads the robot's state over the terminal and runs the few commands
 // the function API has no call for; everything else goes through controller.
@@ -9,6 +13,10 @@ type Robot struct {
 	// CloudOff says the SwitchBot cloud is switched off: the link the robot then reports is the one to the local cloud.
 	// Set it before the first read; nil = never off.
 	CloudOff func() bool
+
+	lastMu sync.Mutex
+	last   State // the last one read whole, and when
+	lastAt time.Time
 }
 
 // New returns a Robot that talks through term.
@@ -68,5 +76,18 @@ func (r *Robot) Read() (State, error) {
 		}
 	}
 	st.HAState = st.haState()
+	if st.FaultsRead {
+		r.lastMu.Lock()
+		r.last, r.lastAt = st, time.Now()
+		r.lastMu.Unlock()
+	}
 	return st, nil // never an error: what failed stays unknown
+}
+
+// Recent is the last state read whole, if that is no longer than maxAge ago. A read takes the robot up to 3 s, too long
+// for somebody waiting for the controls.
+func (r *Robot) Recent(maxAge time.Duration) (State, bool) {
+	r.lastMu.Lock()
+	defer r.lastMu.Unlock()
+	return r.last, !r.lastAt.IsZero() && time.Since(r.lastAt) <= maxAge
 }

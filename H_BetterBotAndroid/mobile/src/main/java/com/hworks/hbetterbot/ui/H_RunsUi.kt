@@ -65,7 +65,7 @@ private fun local(ms: Long) = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefau
 internal fun clock(ms: Long): String =
     DateTimeFormatter.ofPattern(if (H_TimeStyle.is24h) "HH:mm" else "h:mm a", Locale.ENGLISH).format(local(ms))
 
-private fun dayDate(ms: Long): String =
+internal fun dayDate(ms: Long): String =
     DateTimeFormatter.ofPattern(if (H_TimeStyle.dayFirst) "EEE d MMM" else "EEE, MMM d", Locale.ENGLISH).format(local(ms))
 
 /** A day's name for a header: "Today", "Yesterday", else "Mon 28 Dec" ([now] says which day is today). */

@@ -9,6 +9,7 @@
 	import SshCard from '$lib/components/system/SshCard.svelte';
 	import SoftwareCard from '$lib/components/system/SoftwareCard.svelte';
 	import PasswordCard from '$lib/components/system/PasswordCard.svelte';
+	import StudioFooter from '$lib/components/system/StudioFooter.svelte';
 	import WaterRestoreCard from '$lib/components/system/WaterRestoreCard.svelte';
 
 	// the relay card and the connect card share one picture of remote access
@@ -23,13 +24,14 @@
 	{/if}
 	<!-- two columns on a wide window; the cards read down the first, then the second -->
 	<div class="gap-4 *:mb-4 *:break-inside-avoid lg:columns-2">
+		<SoftwareCard />
 		<ConnectCard {r} />
 		<RemoteAccessCard {r} />
 		<MqttCard />
 		<CloudCard />
 		<PasswordCard />
 		<SshCard />
-		<SoftwareCard />
 		<WaterRestoreCard />
 	</div>
+	<StudioFooter />
 </main>

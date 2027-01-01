@@ -266,12 +266,12 @@ public sealed class H_MainForm : H_BarForm
 
         var r = robotView.CoreWebView2;
         Lock(r.Settings);
-        r.Settings.IsWebMessageEnabled = false;
+        r.Settings.IsWebMessageEnabled = true; // for the update buttons of its System page: H_App.OnRobotPageMessage
         r.Settings.UserAgent += $" H_BetterBotWindows/{H_Updater.Installed}";
         r.DocumentTitleChanged += (_, _) => ReadLinks();
         r.NavigationStarting += (_, e) =>
         {
-            if (e.Uri == EmptyPage || (Uri.TryCreate(e.Uri, UriKind.Absolute, out var u) && robotOrigins.Contains(H_Endpoint.Origin(u))))
+            if (e.Uri == EmptyPage || IsRobotPage(e.Uri))
             {
                 robotNavigation = e.NavigationId;
                 return;
@@ -291,6 +291,12 @@ public sealed class H_MainForm : H_BarForm
             if (!robotLeaving && RefusedSession(e)) app.RobotPageSignedOut();
         };
         r.NewWindowRequested += (_, e) => { e.Handled = true; H_Window.OpenOutside(e.Uri); };
+        r.WebMessageReceived += (_, e) =>
+        {
+            if (!IsRobotPage(e.Source)) return;
+            try { app.OnRobotPageMessage(e.TryGetWebMessageAsString()); }
+            catch (ArgumentException) { } // not a word
+        };
         // the camera's pictures and videos (the robot page names them "H Better Bot <date time>") go straight into
         // Pictures / Videos without a download bar; only the file name is taken, so the page can't pick the folder
         r.DownloadStarting += (_, e) =>
@@ -432,6 +438,19 @@ public sealed class H_MainForm : H_BarForm
         e.Response = env!.CreateWebResourceResponse(stream, 200, "OK",
             $"Content-Type: {type}\r\nCache-Control: no-store\r\n" +
             "Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'none'");
+    }
+
+    bool IsRobotPage(string address) => Uri.TryCreate(address, UriKind.Absolute, out var u) && robotOrigins.Contains(H_Endpoint.Origin(u));
+
+    /// <summary>Tells the robot's page where the updates stand, while it is the page on screen.</summary>
+    public void TellRobotPage(string json)
+    {
+        if (!robotOpen || robotLeaving || robotView.CoreWebView2 is not { } view) return;
+        try
+        {
+            if (IsRobotPage(view.Source)) view.PostWebMessageAsJson(json);
+        }
+        catch (Exception e) when (e is COMException or InvalidOperationException) { } // the page asks again when it is back
     }
 
     /// <summary>Hands the whole page state to the app's own pages.</summary>

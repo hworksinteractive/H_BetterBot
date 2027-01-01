@@ -126,6 +126,7 @@ func New(d Parts) *fuego.Server {
 	rt := routes{d}
 	rt.auth(api)
 	rt.drive(api)
+	rt.inUse(api)
 	rt.robot(api)
 	rt.cleaning(api)
 	if d.SpecOnly || (d.Commands != nil && d.MapFolder != "") {
