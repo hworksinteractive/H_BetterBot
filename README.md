@@ -14,6 +14,9 @@ H Better Bot is not made, endorsed or supported by SwitchBot.
 <p align="center"><img src="Documentation/images/windows-app.jpg" width="100%" alt="The Windows app: the dashboard, the cleaning options, what each water level does, the map, remote control with the camera, the System page and the tray menu"></p>
 <p align="center"><img src="Documentation/images/android-app.jpg" width="100%" alt="The Android app: Home, the cleaning options, custom water, the water levels, the map, driving with the camera and the light on, and Settings"></p>
 
+**Found a bug or have an idea?** Join our [Discord](https://hworksinteractive.com/discordinvite) and tell us, or
+[open an issue](../../issues) here on GitHub.
+
 ## What it does
 
 - **The robot's camera.** Watch the live picture while the robot cleans, take pictures and record videos.
