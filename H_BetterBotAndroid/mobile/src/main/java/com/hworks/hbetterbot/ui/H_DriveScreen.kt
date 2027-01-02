@@ -1,6 +1,7 @@
 package com.hworks.hbetterbot.ui
 
 import android.Manifest
+import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
@@ -40,6 +41,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -58,16 +60,22 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.hworks.hbetterbot.H_AppViewModel
 import com.hworks.hbetterbot.media.H_Captures
@@ -76,6 +84,7 @@ import com.hworks.hbetterbot.net.H_CameraStatus
 import com.hworks.hbetterbot.net.H_Direction
 import com.hworks.hbetterbot.net.H_DriveState
 import com.hworks.hbetterbot.net.H_DriveStop
+import com.hworks.hbetterbot.net.H_TalkState
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -105,10 +114,33 @@ fun DriveScreen(vm: H_AppViewModel, padding: PaddingValues) {
             try { awaitCancellation() } finally { vm.camera.stop("left the RC screen") }
         }
     }
+    // Talk: Android's question for the microphone takes the window's focus like any other app would. That one only lets go
+    // of the arrows, as long as the app stays on screen behind it.
+    var askingMicrophone by remember { mutableStateOf(false) }
+    val microphone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        askingMicrophone = false
+        if (!granted) vm.say("Allow the microphone for H Better Bot in Android's settings to talk through the robot.")
+        else if (vm.drive.isArmed) vm.talk.start()
+        else vm.say("The controls are off now. Tap Arm controls, then Talk.")
+    }
+    val talk = {
+        if (vm.talk.state.value !is H_TalkState.Off) {
+            vm.talk.stop()
+        } else if (ContextCompat.checkSelfPermission(view.context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            vm.talk.start()
+        } else {
+            askingMicrophone = true
+            microphone.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
     // Losing focus (a call, the notification shade, another app on top) ends driving at once.
     LaunchedEffect(focused) {
-        if (!focused) vm.drive.disarm("The app lost focus", H_DriveStop.LeftApp)
+        if (!focused) {
+            if (askingMicrophone) H_Direction.entries.forEach(vm.drive::release)
+            else vm.drive.disarm("The app lost focus", H_DriveStop.LeftApp)
+        }
     }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.drive.disarm("The app went to the background", H_DriveStop.LeftApp) }
     DisposableEffect(Unit) {
         onDispose { vm.drive.disarm("Left the RC screen", H_DriveStop.None) }
     }
@@ -154,32 +186,41 @@ fun DriveScreen(vm: H_AppViewModel, padding: PaddingValues) {
             .padding(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding())
     ) {
         val wide = maxWidth > maxHeight
+        // what two lines over the button and two in the tiles take more when the phone's text is larger
+        val largerText = with(LocalDensity.current) { 24.sp.toDp() } * 2 - 48.dp + with(tileText()) { TILE_LINE.toDp() } * 2 - 26.dp
         if (wide) {
             // 16 dp from the edges like every tab, 12 dp between the camera and the panel
             Row(Modifier.fillMaxSize().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 CameraPanel(stats, frame, wanted, online, vm::setCameraWanted, { vm.camera.start() }, capture, Modifier.weight(1f).fillMaxHeight())
                 BoxWithConstraints(Modifier.width(330.dp).fillMaxHeight()) {
-                    // Everything in the panel except the pad takes about 240 dp: the button, then the tiles under it
-                    // (beside it they left the button too narrow for "Disarm controls").
-                    val pad = (maxHeight - 240.dp).coerceIn(150.dp, 240.dp)
+                    // everything in the panel except the pad takes 196 dp
+                    val pad = (maxHeight - 196.dp - largerText).coerceIn(140.dp, 240.dp)
+                    val dockTile = tileWidth(maxWidth - 24.dp)
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                        ControlPanel(vm, drive, online, pad, wide = true)
+                        ControlPanel(vm, drive, online, pad, wide = true, dockTile, talk)
                     }
                 }
             }
         } else {
-            // On a short phone the pad shrinks first (the button and the tiles take about 300 dp besides it), then the
-            // picture, so the whole pad shows without scrolling.
-            val camera = minOf((maxWidth - 32.dp) * 0.75f, maxHeight - 450.dp).coerceAtLeast(150.dp)
-            val pad = (maxHeight - camera - 300.dp).coerceIn(150.dp, 240.dp)
+            // On a short phone the pad shrinks first, then the picture, so everything down to Dock shows without
+            // scrolling; a very short one has no room for Dock under the pad. Besides the two, the screen takes 304 dp,
+            // 50 of them for Dock.
+            val short = maxHeight < 654.dp
+            val others = (if (short) 254.dp else 304.dp) + largerText
+            val camera = minOf((maxWidth - 32.dp) * 0.75f, maxHeight - others - 150.dp).coerceAtLeast(150.dp)
+            val pad = (maxHeight - camera - others).coerceIn(150.dp, 240.dp)
+            val dockTile = if (short) tileWidth(maxWidth - 60.dp) else null
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
                 CameraPanel(stats, frame, wanted, online, vm::setCameraWanted, { vm.camera.start() }, capture, Modifier.fillMaxWidth().height(camera))
                 Spacer(Modifier.height(12.dp))
-                ControlPanel(vm, drive, online, pad, wide = false)
+                ControlPanel(vm, drive, online, pad, wide = false, dockTile, talk)
             }
         }
     }
 }
+
+/** How wide one of four tiles in a row is. */
+private fun tileWidth(row: Dp) = (row - 24.dp) / 4
 
 /** A robot sentence as the app shows it: a capital first, a full stop last. */
 private fun sentence(text: String): String {
@@ -321,8 +362,9 @@ private fun LiveBadge(stats: H_CameraStats, recording: H_AppViewModel.H_Recordin
     }
 }
 
+/** [dockTile]: the width of Dock as a tile beside the button, where there is no height for it; null = its own row under the pad. */
 @Composable
-private fun ControlPanel(vm: H_AppViewModel, drive: H_DriveState, online: Boolean, padSize: Dp, wide: Boolean) {
+private fun ControlPanel(vm: H_AppViewModel, drive: H_DriveState, online: Boolean, padSize: Dp, wide: Boolean, dockTile: Dp?, onTalk: () -> Unit) {
     var quiet by remember { mutableStateOf(vm.store.vacuumOffWhileDriving) }
     val robot by vm.robot.collectAsState()
     val busy by vm.busy.collectAsState()
@@ -340,6 +382,8 @@ private fun ControlPanel(vm: H_AppViewModel, drive: H_DriveState, online: Boolea
     // own would also take the window's focus, which ends driving)
     var asking by remember(armed == null) { mutableStateOf(false) }
     val canBypass = robot?.canBypass == true
+    val talk by vm.talk.state.collectAsState()
+    val talking = talk !is H_TalkState.Off
     val tiles = listOfNotNull(
         H_DriveTile(if (armed?.light == true) H_Icons.LightOn else H_Icons.LightOff, "Headlight", "Headlight",
             on = armed?.light == true, onColor = H_Palette.Amber, enabled = armed != null,
@@ -361,10 +405,13 @@ private fun ControlPanel(vm: H_AppViewModel, drive: H_DriveState, online: Boolea
                 asking = !asking
             }
         },
-        H_DriveTile(H_Icons.RobotToDock, "Dock", "Send the robot to its dock", on = false, onColor = H_Palette.Calm, enabled = canDock, onClick = { vm.dock() }),
+        if (robot?.canTalk != true) null else H_DriveTile(if (talking) H_Icons.MicOn else H_Icons.MicOff, "Talk", "Talk through the robot",
+            on = talking, onColor = H_Palette.Amber, enabled = armed != null,
+            locked = if (armed == null) "locked until you arm the controls" else null, onClick = onTalk),
     )
+    val gap = if (wide) 6.dp else 8.dp
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = H_Palette.Surface) {
-        Column(Modifier.padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.padding(if (wide) 12.dp else 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if ((drive as? H_DriveState.Disarmed)?.cause == H_DriveStop.AwayOff) {
                 // driving switched off on the robot for callers from outside the home: nothing here can drive
                 Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -375,26 +422,19 @@ private fun ControlPanel(vm: H_AppViewModel, drive: H_DriveState, online: Boolea
                         style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
                 }
             } else {
-                DriveStatusLine(drive, docked = robot?.docked == true, online = online, chargeAt = chargeAt, lowBattery = lowBattery)
-                Spacer(Modifier.height(8.dp))
-                if (wide) {
-                    MainButton(drive, canStart, onStart = { vm.drive.arm(quiet) }, onStop = { vm.drive.disarm(null) }, modifier = Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(8.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        tiles.forEach { DriveIconTile(it, Modifier.weight(1f)) }
-                    }
-                } else {
-                    MainButton(drive, canStart, onStart = { vm.drive.arm(quiet) }, onStop = { vm.drive.disarm(null) }, modifier = Modifier.fillMaxWidth())
-                    // two rows of two: "Bypass sensors" is too long for a quarter of the width
-                    val perRow = if (tiles.size > 3) 2 else tiles.size
-                    tiles.chunked(perRow).forEach { row ->
-                        Spacer(Modifier.height(10.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            row.forEach { DriveTile(it, Modifier.weight(1f)) }
-                        }
-                    }
+                DriveStatusLine(drive, docked = robot?.docked == true, online = online, chargeAt = chargeAt, lowBattery = lowBattery, heard = talk == H_TalkState.On)
+                Spacer(Modifier.height(gap))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MainButton(drive, canStart, onStart = { vm.drive.arm(quiet) }, onStop = { vm.drive.disarm(null) }, modifier = Modifier.weight(1f))
+                    if (dockTile != null) DriveTile(H_DriveTile(H_Icons.RobotToDock, "Dock", DOCK_SPOKEN, on = false, onColor = null, enabled = canDock, onClick = vm::dock),
+                        Modifier.width(dockTile).height(52.dp))
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(gap))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val height = 36.dp + with(tileText()) { TILE_LINE.toDp() } * 2 // Android grows 26 sp less than twice 13 sp
+                    tiles.forEach { DriveTile(it, Modifier.weight(1f).height(height)) }
+                }
+                Spacer(Modifier.height(if (wide) 8.dp else 12.dp))
                 if (asking) {
                     BypassQuestion(onNo = { asking = false }, onYes = { asking = false; vm.drive.setBypass(true) })
                     return@Column
@@ -406,16 +446,21 @@ private fun ControlPanel(vm: H_AppViewModel, drive: H_DriveState, online: Boolea
                     onPress = vm.drive::press,
                     onRelease = vm.drive::release,
                 )
-                Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(H_Icons.Eye, null, tint = H_Palette.Muted, modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Keep the robot in sight while driving", style = MaterialTheme.typography.bodySmall, color = H_Palette.Muted)
+                if (dockTile == null) {
+                    Spacer(Modifier.height(10.dp))
+                    SmallButton("Dock", vm::dock, Modifier.fillMaxWidth().semantics { contentDescription = DOCK_SPOKEN }, enabled = canDock, icon = H_Icons.RobotToDock)
                 }
             }
         }
     }
 }
+
+private const val DOCK_SPOKEN = "Send the robot to its dock"
+private val TILE_LINE = 13.sp
+
+/** The phone's text size, but at most a tenth larger than normal: a tile's name has to fit a quarter of the screen. */
+@Composable
+private fun tileText() = LocalDensity.current.let { Density(it.density, it.fontScale.coerceAtMost(1.1f)) }
 
 /** What Bypass sensors does and when not to use it, asked every time it goes on. */
 @Composable
@@ -440,7 +485,7 @@ private fun BypassQuestion(onNo: () -> Unit, onYes: () -> Unit) {
 }
 
 /**
- * One of the tiles under the button: Headlight, Vacuum off, Bypass sensors, Dock. [onColor] tints a tile that is on (the light glows
+ * One of the tiles under the button: Headlight, Vacuum off, Bypass sensors, Talk. [onColor] tints a tile that is on (the light glows
  * amber); null = a choice that is picked, drawn with the same fill as the picked choices elsewhere in the app.
  * [locked]: why driving keeps it from being switched now (a lock in its corner, said with its name); null = not locked.
  */
@@ -461,41 +506,22 @@ private fun DriveTile(tile: H_DriveTile, modifier: Modifier) {
     Surface(
         onClick = tile.onClick,
         enabled = tile.enabled,
-        shape = RoundedCornerShape(16.dp),
-        color = container,
-        border = BorderStroke(1.dp, tile.edge),
-        modifier = modifier.height(64.dp).alpha(if (tile.enabled) 1f else 0.5f),
-    ) {
-        Box {
-            Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Icon(tile.icon, tile.spoken, tint = tile.tint, modifier = Modifier.size(22.dp))
-                Spacer(Modifier.height(4.dp))
-                Text(tile.label, style = MaterialTheme.typography.labelMedium, color = H_Palette.Text, maxLines = 1)
-            }
-            if (tile.locked != null) Icon(H_Icons.Lock, null, tint = H_Palette.Text, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(14.dp))
-        }
-    }
-}
-
-/** The same tile in landscape: a small one beside the main button, still with its word under the icon. */
-@Composable
-private fun DriveIconTile(tile: H_DriveTile, modifier: Modifier) {
-    val container by animateColorAsState(tile.fill, label = tile.label)
-    Surface(
-        onClick = tile.onClick,
-        enabled = tile.enabled,
         shape = RoundedCornerShape(14.dp),
         color = container,
         border = BorderStroke(1.dp, tile.edge),
-        modifier = modifier.height(62.dp).alpha(if (tile.enabled) 1f else 0.5f),
+        modifier = modifier.alpha(if (tile.enabled) 1f else 0.5f),
     ) {
         Box {
-            Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            // the icons of a row stand at one height, whether a label takes one line or two
+            Column(Modifier.fillMaxSize().padding(start = 6.dp, end = 6.dp, top = 9.dp, bottom = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(tile.icon, tile.spoken, tint = tile.tint, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.height(2.dp))
-                // two words may take two lines here ("Bypass sensors"); one word is never broken in the middle
-                Text(tile.label, style = MaterialTheme.typography.labelSmall, lineHeight = 13.sp, color = H_Palette.Text, textAlign = TextAlign.Center,
-                    maxLines = if (' ' in tile.label) 2 else 1, overflow = TextOverflow.Ellipsis)
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    // two words may take two lines here ("Bypass sensors"); one word is never broken in the middle
+                    CompositionLocalProvider(LocalDensity provides tileText()) {
+                        Text(tile.label, style = MaterialTheme.typography.labelSmall, lineHeight = TILE_LINE, letterSpacing = 0.sp, color = H_Palette.Text, textAlign = TextAlign.Center,
+                            maxLines = if (' ' in tile.label) 2 else 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
             }
             if (tile.locked != null) Icon(H_Icons.Lock, null, tint = H_Palette.Text, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(12.dp))
         }
@@ -508,14 +534,17 @@ private fun DriveIconTile(tile: H_DriveTile, modifier: Modifier) {
  * off; that is what the line explains then.
  */
 @Composable
-private fun DriveStatusLine(drive: H_DriveState, docked: Boolean, online: Boolean, chargeAt: Int?, lowBattery: Boolean) {
+private fun DriveStatusLine(drive: H_DriveState, docked: Boolean, online: Boolean, chargeAt: Int?, lowBattery: Boolean, heard: Boolean) {
     val stop = (drive as? H_DriveState.Disarmed)?.cause.takeIf { chargeAt == null || drive !is H_DriveState.Disarmed } ?: H_DriveStop.None
     val goOn = "Tap Arm controls to go on."
     // while the robot can't be reached Arm controls is off, so no line asks for the tap
     val waits = "You can drive again when it answers."
     // the low battery takes the second line when nothing more urgent is there, so the pad never moves for it
-    val low = "The battery is low. Send the robot to its dock soon."
+    val low = "The battery is low. Tap Dock soon."
     val bypassed = "Its sensors are bypassed."
+    val voice = "The robot plays what you say."
+    val bypassedVoice = "Sensors bypassed, your voice is on."
+    val inSight = "Keep the robot in sight while driving."
     val (first, second) = when (drive) {
         is H_DriveState.Disarmed -> if (!online) {
             (if (stop == H_DriveStop.Offline) "Stopped: can't reach the robot." else "Driving waits for the robot.") to waits
@@ -525,8 +554,8 @@ private fun DriveStatusLine(drive: H_DriveState, docked: Boolean, online: Boolea
             // starting on the dock makes the robot back off it first (the vendor's exit, about 50 cm): said before the tap
             H_DriveStop.None, H_DriveStop.AwayOff -> "Tap Arm controls." to when {
                 lowBattery -> low
-                docked -> "The robot first backs about 50\u00A0cm off its dock."
-                else -> ""
+                docked -> "It first backs about 50\u00A0cm off its dock."
+                else -> inSight
             }
             H_DriveStop.Dropped -> "Stopped: the connection dropped." to goOn
             H_DriveStop.LeftApp -> "Stopped: you left the app." to goOn
@@ -541,13 +570,24 @@ private fun DriveStatusLine(drive: H_DriveState, docked: Boolean, online: Boolea
             H_Direction.Forward -> "Driving forward"
             H_Direction.Left -> "Turning left"
             H_Direction.Right -> "Turning right"
-        }) to (if (drive.bypass) bypassed else if (lowBattery) low else "")
+        }) to when {
+            drive.bypass -> if (heard) bypassedVoice else bypassed
+            lowBattery -> low
+            heard -> voice
+            else -> inSight
+        }
     }
     val stopped = stop != H_DriveStop.None && stop != H_DriveStop.AwayOff
     val color by animateColorAsState(if (drive is H_DriveState.Disarmed && !stopped) H_Palette.Muted else H_Palette.Text, label = "drive")
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        if (stopped || second == low || second == bypassed) {
-            Icon(if (stopped) H_Icons.Alert else if (second == low) H_Icons.BatteryAlert else H_Icons.ShieldOff, null, tint = H_Palette.Amber, modifier = Modifier.size(18.dp))
+        val sign = if (stopped) H_Icons.Alert else when (second) {
+            low -> H_Icons.BatteryAlert
+            bypassed, bypassedVoice -> H_Icons.ShieldOff
+            voice -> H_Icons.MicOn
+            else -> null
+        }
+        if (sign != null) {
+            Icon(sign, null, tint = H_Palette.Amber, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
         }
         Text(
@@ -593,8 +633,7 @@ private fun MainButton(drive: H_DriveState, canStart: Boolean, onStart: () -> Un
 }
 
 /**
- * The round pad: forward on top, turn left / right on the sides. No reverse (the robot has none); Dock is a tile above,
- * away from the arrows. The ring and the centre dot are red while driving is on, grey otherwise.
+ * The round pad: forward on top, turn left / right on the sides. No reverse (the robot has none). The ring and the centre dot are red while driving is on, grey otherwise.
  */
 @Composable
 private fun DrivePad(

@@ -23,9 +23,12 @@ a button the robot then drives on, for up to 15 seconds per press. Drive it onto
 The switch goes off by itself when you disarm. With it on, nothing stops the robot at stairs or real obstacles, so never use
 it to force the robot through, or near stairs, children or pets.
 
-**The robot stands in a room after a drive.** When the connection drops, the robot stops. If it started on its dock, it
-drives back there by itself about a minute later. If you started the drive somewhere else, it stays where it is: send
-it home with **Dock**.
+**The robot stands in a room after a drive.** It stays where you drove it, also when the connection dropped. Send it home
+with **Dock**. When its battery gets down to 15%, it drives home by itself.
+
+**Talk stays quiet or misses words.** The robot is as loud as its volume in the SwitchBot app. Right next to the robot, parts
+of your voice are left out so that it doesn't start to howl: go into another room or speak closer to the microphone. On a
+PC, look below the switch which microphone is chosen: with a silent one, the app says so.
 
 **SSH is off again.** It turns itself off 24 hours after you switch it on (**System → SSH access**, at home only). Updates
 don't need it.

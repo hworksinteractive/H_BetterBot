@@ -38,6 +38,8 @@ public sealed class H_AppSettings
     public string? PicturesFolder { get; set; }
     /// <summary>Where the robot camera's videos go; null = Videos\H Better Bot.</summary>
     public string? VideosFolder { get; set; }
+    /// <summary>The microphone for Talk, by Windows' id for it; null = the one Windows uses for calls.</summary>
+    public string? Microphone { get; set; }
     /// <summary>adb's server port; 5037 is adb's own default.</summary>
     public int AdbPort { get; set; } = 5037;
 

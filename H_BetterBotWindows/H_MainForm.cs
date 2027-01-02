@@ -266,13 +266,14 @@ public sealed class H_MainForm : H_BarForm
 
         var r = robotView.CoreWebView2;
         Lock(r.Settings);
-        r.Settings.IsWebMessageEnabled = true; // for the update buttons of its System page: H_App.OnRobotPageMessage
+        r.Settings.IsWebMessageEnabled = true; // for its update buttons and for Talk: H_App.OnRobotPageMessage
         r.Settings.UserAgent += $" H_BetterBotWindows/{H_Updater.Installed}";
         r.DocumentTitleChanged += (_, _) => ReadLinks();
         r.NavigationStarting += (_, e) =>
         {
             if (e.Uri == EmptyPage || IsRobotPage(e.Uri))
             {
+                app.StopMicrophone(); // the page that asked for it is gone
                 robotNavigation = e.NavigationId;
                 return;
             }
@@ -442,7 +443,7 @@ public sealed class H_MainForm : H_BarForm
 
     bool IsRobotPage(string address) => Uri.TryCreate(address, UriKind.Absolute, out var u) && robotOrigins.Contains(H_Endpoint.Origin(u));
 
-    /// <summary>Tells the robot's page where the updates stand, while it is the page on screen.</summary>
+    /// <summary>Gives the robot's page news of this app, while it is the page on screen.</summary>
     public void TellRobotPage(string json)
     {
         if (!robotOpen || robotLeaving || robotView.CoreWebView2 is not { } view) return;
@@ -725,6 +726,7 @@ public sealed class H_MainForm : H_BarForm
             app.WindowHidden();
             return;
         }
+        app.StopMicrophone();
         base.OnFormClosing(e);
     }
 }

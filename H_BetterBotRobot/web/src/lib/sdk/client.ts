@@ -276,6 +276,7 @@ export type RobotProblem = {
 export type RobotStatus = {
     battery: number;
     canBypass: boolean;
+    canTalk: boolean;
     charging: boolean;
     cloudConnected: boolean;
     docked: boolean;

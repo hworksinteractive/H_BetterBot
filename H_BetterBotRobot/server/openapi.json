@@ -726,6 +726,9 @@
 					"canBypass": {
 						"type": "boolean"
 					},
+					"canTalk": {
+						"type": "boolean"
+					},
 					"charging": {
 						"type": "boolean"
 					},
@@ -772,6 +775,7 @@
 				"required": [
 					"battery",
 					"canBypass",
+					"canTalk",
 					"charging",
 					"cloudConnected",
 					"docked",

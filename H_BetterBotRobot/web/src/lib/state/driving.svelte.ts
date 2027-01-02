@@ -1,5 +1,5 @@
-import { base } from '$app/paths';
 import type { IconName } from '$lib/kit/icons';
+import { openLine } from '$lib/robot/line';
 
 export type Direction = 'forward' | 'left' | 'right';
 
@@ -38,9 +38,7 @@ export class Driving {
 
 	arm() {
 		if (this.#socket) return;
-		const url = new URL(`${base}/api/drive`, location.href);
-		url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
-		const socket = new WebSocket(url);
+		const socket = openLine('/api/drive');
 		this.#socket = socket;
 		this.inSession = true;
 		this.status = 'Getting ready to drive…';

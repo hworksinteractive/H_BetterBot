@@ -75,14 +75,19 @@ public sealed partial class H_App
     }
 
     /// <summary>
-    /// The update buttons on the robot's own System page. That page only says one of these words: versions, files and
-    /// questions stay here, and what takes time or asks something opens on the app's own pages.
+    /// The update buttons on the robot's own System page, and the microphone for its Remote Control page. A page only says
+    /// one of these words: versions, files and questions stay here, and what takes time or asks something opens on the app's
+    /// own pages.
     /// </summary>
     public async void OnRobotPageMessage(string word)
     {
+        if (word == "microphone.off") StopMicrophone();
         if (page != H_Page.Robot) return;
         switch (word)
         {
+            case "microphone.on": StartMicrophone(); break;
+            case "microphones": TellMicrophones(); break;
+            case { } use when use.StartsWith("microphone.use "): UseMicrophone(use["microphone.use ".Length..]); break;
             case "updates": TellRobotPage(); break;
             case "updates.check": await CheckForUpdatesAsync(byHand: true, onRobotPage: true); break;
             case "updates.install": InstallAppUpdate(); break;

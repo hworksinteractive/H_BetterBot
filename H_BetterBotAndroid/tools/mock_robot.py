@@ -65,7 +65,10 @@ forced = {"camera_off": False, "drive_off": False, "camera_busy": False, "drive_
           # no_mode = the robot refuses a new clean mode (503), as it does while its own program isn't up yet
           "no_mode": False,
           # the map: no_map = a robot that never cleaned; map_slow = the map takes 4 s; runs_fail = the history can't be read
-          "no_map": False, "map_slow": False, "runs_fail": False}
+          "no_map": False, "map_slow": False, "runs_fail": False,
+          # the driver's voice: no_talk = a robot without it; talk_busy = its speaker can't be used right now;
+          # talk_deaf = no answer to the sound any more, like a line that died
+          "no_talk": False, "talk_busy": False, "talk_deaf": False}
 # /mock/home {"off": true}: the robot's own address (no /relay) stops answering - the phone left
 # the home Wi-Fi. /mock/drop-drive cuts the running RC connection (no close frame), like a dying phone line.
 home_state = {"off": False}
@@ -73,7 +76,7 @@ drive_state = {"sock": None, "held_until": 0.0, "last_drive": 0.0, "idle_ended":
 # Like the robot (H_Remote.go): a fresh start is refused on the dock under 20 % and for a while after an idle end;
 # a session with no drive word for "idle" seconds ends with "ended: <words>". /mock/drive-limits shortens both.
 drive_limits = {"idle": 900.0, "cooldown": 16.0}
-IDLE_END_TEXT = "Driving stopped after 15 minutes without a move."
+IDLE_END_TEXT = "Stopped: 15 minutes without a move."
 room_order = []  # PUT /api/rooms/order, like the robot's room_order.json
 
 
@@ -403,7 +406,7 @@ def load_spec():
 
 SPEC = None
 spec_problems = []
-OUTSIDE_SPEC = ("/api/camera/live", "/api/drive", "/api/home/software/upload")
+OUTSIDE_SPEC = ("/api/camera/live", "/api/drive", "/api/drive/talk", "/api/home/software/upload")
 
 
 spec_lock = threading.Lock()  # its own: answers are often sent while the state lock is held
@@ -647,7 +650,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({
                     "robotName": "S20" if SHOWCASE else "S20 (mock)", "state": robot["state"], "battery": int(robot["battery"]),
                     "suction": ["Quiet", "Standard", "Strong", "Max"][mode["suction"] - 1], "workingStatus": 0, "errorCode": robot["errorCode"],
-                    "charging": robot["charging"], "docked": robot["docked"], "cloudConnected": system_state["cloud"], "canBypass": True,
+                    "charging": robot["charging"], "docked": robot["docked"], "cloudConnected": system_state["cloud"], "canBypass": True, "canTalk": not forced["no_talk"],
                     **({"problems": robot["problems"]} if robot.get("problems") else {}),
                     "runState": {"docked": "Charging", "cleaning": "Cleaning", "paused": "Paused", "returning": "GoHome", "idle": "Sleeping", "error": "Error"}[robot["state"]],
                     **({"passes": passes_state["plan"]} if passes_state["plan"] else {}),
@@ -722,6 +725,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.camera()
         if path == "/api/drive":
             return self.drive()
+        if path == "/api/drive/talk":
+            return self.talk()
         self.send_text("404 page not found", 404)
 
     def on_post(self):
@@ -1307,15 +1312,7 @@ class Handler(BaseHTTPRequestHandler):
                 if refusal:
                     log(f"DRIVE refused (403): {refusal}")
                     return self.send_json({"error": refusal}, 403)
-            key = self.headers.get("Sec-WebSocket-Key", "")
-            accept = base64.b64encode(hashlib.sha1((key + WS_GUID).encode()).digest()).decode()
-            self.send_response(101, "Switching Protocols")
-            self.send_header("Upgrade", "websocket")
-            self.send_header("Connection", "Upgrade")
-            self.send_header("Sec-WebSocket-Accept", accept)
-            self.end_headers()
-            self.wfile.flush()
-            self.close_connection = True
+            self.ws_accept()
             self.ws_session()
         finally:
             with lock:
@@ -1323,7 +1320,57 @@ class Handler(BaseHTTPRequestHandler):
             using["driving"] = None
             drive_busy.release()
 
-    def ws_read(self, sock):
+    def ws_accept(self):
+        key = self.headers.get("Sec-WebSocket-Key", "")
+        accept = base64.b64encode(hashlib.sha1((key + WS_GUID).encode()).digest()).decode()
+        self.send_response(101, "Switching Protocols")
+        self.send_header("Upgrade", "websocket")
+        self.send_header("Connection", "Upgrade")
+        self.send_header("Sec-WebSocket-Accept", accept)
+        self.end_headers()
+        self.wfile.flush()
+        self.close_connection = True
+
+    def talk(self):
+        """The driver's voice: 16-bit mono sound at 16 kHz in binary messages, only while somebody drives."""
+        if self.headers.get("Upgrade", "").lower() != "websocket":
+            return self.send_text("expected a websocket", 400)
+        if not drive_state["sock"]:
+            log("TALK refused: nobody drives (403)")
+            return self.send_json({"error": "Turn on Arm controls first."}, 403)
+        self.ws_accept()
+        sock = self.connection
+        if forced["talk_busy"]:
+            log("TALK refused: the speaker is busy")
+            return self.ws_send(sock, "ended: The robot's speaker can't be used right now. Try again, or disarm the controls and arm them again.")
+        reason, size, loudest, started = "?", 0, 0, time.time()
+        try:
+            self.ws_send(sock, "talking")
+            log("TALK on")
+            while True:
+                sock.settimeout(10)
+                sound = self.ws_read(sock, most=16 << 10)
+                if not isinstance(sound, bytes):
+                    reason = f"a word instead of sound: {sound!r}"
+                    return
+                if not drive_state["sock"]:
+                    self.ws_send(sock, "ended: The robot stopped playing your voice. Turn on Talk again.")
+                    reason = "driving has stopped"
+                    return
+                if not size:
+                    log(f"TALK the first sound is here, {len(sound)} bytes")
+                if not forced["talk_deaf"]:
+                    self.ws_send(sock, "heard")
+                size += len(sound)
+                loudest = max(loudest, max(map(abs, struct.unpack(f"<{len(sound) // 2}h", sound[:len(sound) // 2 * 2])), default=0))
+        except socket.timeout:
+            reason = "no sound for 10 s"
+        except (ConnectionError, OSError, ValueError) as e:
+            reason = str(e)
+        finally:
+            log(f"TALK off: {reason}, {size / 32000:.1f} s of sound in {time.time() - started:.1f} s, loudest {loudest}")
+
+    def ws_read(self, sock, most=16):
         def exact(n):
             out = b""
             while len(out) < n:
@@ -1339,8 +1386,8 @@ class Handler(BaseHTTPRequestHandler):
                 length = struct.unpack(">H", exact(2))[0]
             elif length == 127:
                 length = struct.unpack(">Q", exact(8))[0]
-            if length > 16:
-                raise ValueError(f"message of {length} bytes is over the 16-byte read limit")
+            if length > most:
+                raise ValueError(f"message of {length} bytes is over the {most}-byte read limit")
             mask = exact(4) if masked else b"\0\0\0\0"
             payload = bytes(c ^ mask[i % 4] for i, c in enumerate(exact(length)))
             if opcode == 8:
@@ -1350,6 +1397,8 @@ class Handler(BaseHTTPRequestHandler):
                 continue
             if opcode == 1:
                 return payload.decode()
+            if opcode == 2 and most > 16:
+                return payload
 
     def ws_send(self, sock, text):
         data = text.encode()
@@ -1497,7 +1546,7 @@ def main():
     elif args.ours:
         robot_build["version"] = args.ours
     elif SHOWCASE:
-        robot_build["version"] = "1.7.1"
+        robot_build["version"] = "1.7.2"
     robot_build["fresh"] = args.fresh
     if args.no_robot_id:
         robot_build["id"] = ""

@@ -6,6 +6,9 @@
     <!-- the scanner reads the robot's code; asked for only when Scan code is opened -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- the robot plays the driver's voice; asked for at the first tap on Talk, and used only while Talk is on -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <!-- Updates from the project's GitHub releases: Android asks the user once, and confirms every install itself. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Pictures and videos of the robot's camera into Pictures / Movies: only Android 8 and 9 need this; newer ones write their own files freely. -->

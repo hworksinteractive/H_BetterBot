@@ -26,6 +26,8 @@ support it.
 - **Drive mode.** Steer the robot like an RC car while you watch its camera, with the headlight on when it's dark.
   Drive it from your PC with the keyboard or from your phone, at home or from anywhere, with the vacuum on or off while
   you drive. When it thinks it is stuck but you can see that it isn't, *Bypass sensors* lets you drive it out by hand.
+- **Talk through the robot.** Switch on *Talk* while you drive and the robot says what you say, from its own speaker. It
+  works at home and from anywhere, but only in one direction: the robot has no microphone.
 - **Even mopping, no streaks.** Have you noticed the lines your S20 leaves on the floor after it mops? Even on
   SwitchBot's highest water level (two drops) the mop never gets wet all the way across, so it leaves streaks instead of
   one even trail, on any floor. And the SwitchBot app has no setting for more water. H Better Bot controls the pump

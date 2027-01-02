@@ -18,13 +18,14 @@ import (
 var robotPaths = map[string]string{
 	"/opt/wlab/sweepbot/hbetterbot":                    "ours, in the overlay layer",
 	"/opt/wlab/sweepbot/config/mcu/s20_mcu_param.json": "our pump table copy, in the layer (shadows SwitchBot's file)",
-	"/etc":                 "in the layer; the system under it is read-only",
-	"/home/wlab/.ssh":      "in the layer",
-	"/data/map_server/map": "SwitchBot's maps (user data)",
-	"/data/control_center": "SwitchBot's room names, settings and current task (user data)",
-	"/data/cache":          "SwitchBot's logs and recorder cache: read, old recordings pruned",
-	"/data/upgrade":        "SwitchBot's update requests, drained only with the cloud off",
-	"/data/bind/certs":     "SwitchBot's cloud certificates, read",
+	"/etc":                      "in the layer; the system under it is read-only",
+	"/home/wlab/.ssh":           "in the layer",
+	"/data/map_server/map":      "SwitchBot's maps (user data)",
+	"/data/control_center":      "SwitchBot's room names, settings and current task (user data)",
+	"/data/cache":               "SwitchBot's logs and recorder cache: read, old recordings pruned",
+	"/data/upgrade":             "SwitchBot's update requests, drained only with the cloud off",
+	"/data/bind/certs":          "SwitchBot's cloud certificates, read",
+	"/usr/share/alsa/alsa.conf": "SwitchBot's file, never written: a copy of ours in /tmp is mounted over it while somebody drives",
 }
 
 // A path anywhere in a string, also inside a shell command; never one that is part of a URL or a longer name.

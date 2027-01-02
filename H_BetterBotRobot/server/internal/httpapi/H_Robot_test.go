@@ -78,19 +78,19 @@ func TestStatusWithoutProblemsLeavesThemOut(t *testing.T) {
 	}
 }
 
-// An app offers Bypass sensors only to a robot that takes the word: an older program ends the drive at it.
-func TestStatusSaysIfTheSensorsCanBeBypassed(t *testing.T) {
+// An app offers Bypass sensors and Talk only to a robot that knows them: an older program ends the drive at the word.
+func TestStatusSaysWhatADriverCanUse(t *testing.T) {
 	for _, can := range []bool{false, true} {
 		srv, _ := newRigWith(t, func(d *Parts) {
 			d.Robot = robotSaying(t, map[string]string{"/cc/brain/print": `{"status":{"battery_percent":98}}`, "/cc/iot/print": `{"srv":{"state":2}}`})
 			if can {
-				d.Wheels = &fakeWheels{}
+				d.Wheels, d.Speaker = &fakeWheels{}, &fakeSpeaker{}
 			}
 		})
 		token := tokenIn(t, postAs(t, srv, "/api/home/password/first", `{"password":"correct-horse"}`, ""))
 		var got RobotStatus
-		if err := json.Unmarshal(ask(srv, "GET", "/api/status", "", token).Body.Bytes(), &got); err != nil || got.CanBypass != can {
-			t.Errorf("canBypass %v (%v), want %v", got.CanBypass, err, can)
+		if err := json.Unmarshal(ask(srv, "GET", "/api/status", "", token).Body.Bytes(), &got); err != nil || got.CanBypass != can || got.CanTalk != can {
+			t.Errorf("canBypass %v, canTalk %v (%v), want %v", got.CanBypass, got.CanTalk, err, can)
 		}
 	}
 }

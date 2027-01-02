@@ -62,6 +62,8 @@ data class H_RobotState(
     val docked: Boolean = false,
     /** RC takes "bypass-on"; a robot build from before it ends the drive at that word. */
     val canBypass: Boolean = false,
+    /** RC can play the driver's voice (/api/drive/talk). */
+    val canTalk: Boolean = false,
     @SerialName("cloudConnected") val cloudConnected: Boolean = false,
     /** What the robot itself reports as wrong; a robot build from before this field sends none. */
     val problems: List<H_RobotProblem>? = null,

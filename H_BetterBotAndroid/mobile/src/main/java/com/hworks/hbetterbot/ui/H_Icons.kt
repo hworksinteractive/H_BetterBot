@@ -71,6 +71,8 @@ object H_Icons {
     val MapTrail: ImageVector by lazy { icon("map-trail", "M4 4.75 H17.75 A2.25 2.25 0 0 1 17.75 9.25 H6.25 A2.25 2.25 0 0 0 6.25 13.75 H17.75 A2.25 2.25 0 0 1 17.75 18.25 H9") }
     val Map: ImageVector by lazy { icon("map", "M3 6.5 L9 4 L15 6.5 L21 4 V17.5 L15 20 L9 17.5 L3 20 Z M9 4 V17.5 M15 6.5 V20") }
     val Menu: ImageVector by lazy { icon("menu", "M4.5 7 H19.5 M4.5 12 H19.5 M4.5 17 H19.5") }
+    val MicOff: ImageVector by lazy { icon("mic-off", "M9.25 4 A3 3 0 0 1 12 2.5 L12 2.5 A3 3 0 0 1 15 5.5 L15 9.75 M5.25 10.5 A6.75 6.75 0 0 0 12 17.25 M18.25 13 A6.75 6.75 0 0 0 18.75 10.5 M12 17.25 L12 21 M8.75 21 L15.25 21 M3 3 L21 21") }
+    val MicOn: ImageVector by lazy { icon("mic-on", "M12 2.5 H12 A3 3 0 0 1 15 5.5 V10.25 A3 3 0 0 1 12 13.25 H12 A3 3 0 0 1 9 10.25 V5.5 A3 3 0 0 1 12 2.5 Z M5.25 10.5 A6.75 6.75 0 0 0 18.75 10.5 M12 17.25 V21 M8.75 21 H15.25") }
     val Minus: ImageVector by lazy { icon("minus", "M5 12 H19") }
     val ModeMop: ImageVector by lazy { icon("mode-mop", "M12 2.5 C14 5.5 17 7 17 11.75 A5 5 0 0 1 7 11.75 C7 7 10 5.5 12 2.5 Z M5.5 20.75 H18.5") }
     val ModeVacAndMop: ImageVector by lazy { icon("mode-vac-and-mop", "M2.5 9.25 H10 A2.25 2.25 0 1 0 8 6 M2.5 14.25 H7.5 A2.25 2.25 0 1 1 5.5 17.5 M18 5.5 C19.75 8.5 22 10.5 22 15.25 A4 4 0 0 1 14 15.25 C14 10.5 16.25 8.5 18 5.5 Z") }
@@ -192,6 +194,8 @@ object H_Icons {
         "map-trail" to { MapTrail },
         "map" to { Map },
         "menu" to { Menu },
+        "mic-off" to { MicOff },
+        "mic-on" to { MicOn },
         "minus" to { Minus },
         "mode-mop" to { ModeMop },
         "mode-vac-and-mop" to { ModeVacAndMop },

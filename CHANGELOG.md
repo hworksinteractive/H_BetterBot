@@ -3,6 +3,24 @@
 All notable changes to H Better Bot are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 The robot software, the phone app and the Windows app share one version number and belong together: update all three.
 
+## 1.7.2 (2027-01-02)
+
+**New: talk through the robot**
+
+- **Talk**, a new switch in Remote Control (RC in the phone app): while it is on, the robot says what you say, from its
+  own speaker. In the phone app and the Windows app, at home and from anywhere. It is off until you switch it on, and
+  goes off with the controls.
+- The Windows app lets you choose the microphone, and says so when the chosen one gives no sound.
+- It works in one direction only, because the robot has no microphone. Right next to the robot it leaves out parts of your
+  voice, so that it doesn't start to howl.
+- The robot's own voice is silent while the controls are armed.
+
+**Driving**
+
+- The robot stays where you drove it. It no longer drives back to its dock by itself after a drive, except when its
+  battery gets down to 15%.
+- **Dock** has its own button: below the arrows in the phone app, below Arm controls on the robot's Remote Control page.
+
 ## 1.7.1 (2027-01-01)
 
 **The Windows app**

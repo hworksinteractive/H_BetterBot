@@ -38,9 +38,10 @@ type driveRobot struct {
 	control   string // address of the robot's control port, for the manual-mode socket
 	lights    Lights
 	wheels    Wheels
+	speaker   Speaker
 	recent    func(time.Duration) (bot.State, bool) // a state read moments ago, if there is one
 	read      func() (bot.State, error)             // the state before arming, and before sending it home
-	dock      func() error                          // for a session nobody brings home
+	dock      func() error                          // for a robot left somewhere until its battery is low
 	armed     func()                                // a session took over (ends the custom passes)
 	updating  func() bool                           // an update is going in: no new session
 	signedOut func() bool                           // the password changed since this driver connected
@@ -219,16 +220,17 @@ var (
 	stateAge      = 12 * time.Second        // a state this young is good enough to arm on
 	stateWait     = 1500 * time.Millisecond // for a read before arming; slower counts as unknown
 	homeWait      = 10 * time.Second        // for the read before Dock, which nobody waits for
+	homeBattery   = 15                      // a robot left where it was driven goes to its dock at this charge
+	homeEvery     = time.Minute             // how often its battery is looked at
+	homeTries     = 3                       // Dock is sent this often, then it stays (stuck, no way back)
 	idleLimit     = 15 * time.Minute        // no drive word this long: the session ends
 	idleCooldown  = 16 * time.Second        // arms refused after that end, or an older app's reconnect starts it again
-	dockAfter     = 30 * time.Second        // a session nobody brings home: Dock this long after it ended
 )
 
 // driveSession is what one drive session keeps across reconnects.
 type driveSession struct {
-	dockedAtArm bool      // on the dock when armed, or not known: a lost or forgotten session sends it back
-	remote      bool      // driven from outside the home at some point: any end sends it back
-	lastDrive   time.Time // the last drive word, for the idle limit
+	remote    bool      // driven from outside the home at some point
+	lastDrive time.Time // the last drive word, for the idle limit
 }
 
 // held is manual mode kept after a dropped connection, the robot stopped, so the
@@ -239,8 +241,9 @@ var held struct {
 	conn      net.Conn
 	timer     *time.Timer
 	s         driveSession
-	dock      *time.Timer // the pending Dock after a session ended
+	home      *time.Timer // looks at the battery of a robot left off its dock
 	idleEnded time.Time   // when the idle limit last ended a session
+	speaker   Speaker     // the one the last drive took
 }
 
 // driving reports a drive session now, or manual mode held for a driver who dropped. Both are read under the lock:
@@ -273,31 +276,38 @@ func StopDriving() {
 		stopRemote(held.conn)
 		held.conn = nil
 	}
+	if held.speaker != nil {
+		held.speaker.GiveBack()
+	}
 }
 
-// driveMark stands while a drive is under way or its way home is still owed, so a program that finds it at its start was
-// stopped in the middle. In the robot's memory, not on its disk: a restart of the robot ends manual mode anyway.
+// driveMark stands while a drive is under way and as long as the robot is off its dock after one, so a program that finds
+// it at its start knows what it has to go on with. In the robot's memory, not on its disk: a restart of the robot ends
+// manual mode anyway.
 var driveMark = filepath.Join(os.TempDir(), "hbetterbot-driving")
 
-const markHome, markStay = "home", "stay" // what is owed once nobody drives any more
+const markDriving, markOut = "driving", "out"
 
-func setMark(s driveSession, log *slog.Logger) {
-	owed := markStay
-	if s.dockedAtArm || s.remote {
-		owed = markHome
-	}
-	if err := os.WriteFile(driveMark, []byte(owed), 0o600); err != nil {
+func setMark(mark string, log *slog.Logger) {
+	if err := os.WriteFile(driveMark, []byte(mark), 0o600); err != nil {
 		log.Warn("drive mark", "err", err)
 	}
 }
 
 func clearMark() { _ = os.Remove(driveMark) }
 
-// finishBrokenDrive ends a drive this program was stopped in the middle of (a crash, a kill). The robot stops its wheels
-// by itself after two seconds without a driver, but it would stay out in manual mode.
+// finishBrokenDrive ends a drive this program was stopped in the middle of (a crash, a kill): the robot stops its wheels
+// by itself after two seconds without a driver, but it would stay in manual mode. A robot that was left somewhere before
+// is only watched again.
 func finishBrokenDrive(rb driveRobot, log *slog.Logger) {
-	owed, err := os.ReadFile(driveMark)
+	mark, err := os.ReadFile(driveMark)
 	if err != nil {
+		return
+	}
+	if string(mark) == markOut {
+		held.mu.Lock()
+		defer held.mu.Unlock()
+		stayOutLocked(rb, log)
 		return
 	}
 	ctl, err := net.DialTimeout("tcp", rb.control, time.Second)
@@ -317,36 +327,38 @@ func finishBrokenDrive(rb driveRobot, log *slog.Logger) {
 	}
 	stopRemote(ctl)
 	log.Info("manual control ended", "why", "H Better Bot was stopped during a drive")
-	if string(owed) == markHome {
-		dockLaterLocked(rb, "H Better Bot was stopped during a drive", log)
-	} else {
-		clearMark()
-	}
+	stayOutLocked(rb, log)
 }
 
 // enterManual resumes held manual mode (with its session) or starts it with fresh.
 // Under held.mu, so a hold that expires right now can never stop a session that has
-// just started, and a pending Dock is called off before anything moves.
-func enterManual(control string, fresh driveSession) (ctl net.Conn, resumed bool, s driveSession, err error) {
+// just started, and neither can a Dock for a low battery.
+func enterManual(rb driveRobot, fresh driveSession, log *slog.Logger) (ctl net.Conn, resumed bool, s driveSession, err error) {
 	held.mu.Lock()
 	defer held.mu.Unlock()
-	if held.dock != nil {
-		held.dock.Stop()
-		held.dock = nil
-	}
 	if held.conn != nil {
 		ctl, s, held.conn = held.conn, held.s, nil
 		held.timer.Stop()
 		s.remote = s.remote || fresh.remote
 		return ctl, true, s, nil
 	}
-	ctl, err = net.DialTimeout("tcp", control, 150*time.Millisecond)
+	ctl, err = net.DialTimeout("tcp", rb.control, 150*time.Millisecond)
 	if err != nil {
 		return nil, false, fresh, err
 	}
 	go func() { _, _ = io.Copy(io.Discard, ctl) }()
+	// before the start, which the robot would announce
+	if rb.speaker != nil {
+		held.speaker = rb.speaker
+		if err := rb.speaker.Take(); err != nil {
+			log.Warn("the robot keeps its own voice during this drive", "err", err)
+		}
+	}
 	if err := writeRemote(ctl, remoteNode+"start_remote\r\n"); err != nil {
 		ctl.Close()
+		if rb.speaker != nil {
+			rb.speaker.GiveBack()
+		}
 		return nil, false, fresh, err
 	}
 	return ctl, false, fresh, nil
@@ -366,53 +378,48 @@ func hold(ctl net.Conn, s driveSession, rb driveRobot, log *slog.Logger) {
 		held.conn = nil
 		stopRemote(ctl)
 		log.Info("manual control ended", "why", "the driver did not come back")
-		if s.dockedAtArm || s.remote {
-			dockLaterLocked(rb, "the driver did not come back", log)
-		} else {
-			clearMark()
-		}
+		stayOutLocked(rb, log)
 	})
 }
 
-// dockLaterLocked sends the robot back to its dock after dockAfter, unless a session
-// takes it first, it is already docked or it is doing something else by then (a
-// clean started meanwhile). Logged. The caller holds held.mu.
-func dockLaterLocked(rb driveRobot, why string, log *slog.Logger) {
+// stayOutLocked is the end of a drive: the robot has its voice back and stays where it was driven to. Only a low battery
+// sends it to its dock: looked at every homeEvery until it is back there, however it got there. The caller holds held.mu.
+func stayOutLocked(rb driveRobot, log *slog.Logger) {
+	if rb.speaker != nil {
+		rb.speaker.GiveBack()
+	}
 	if rb.dock == nil {
 		clearMark()
 		return
 	}
-	if held.dock != nil {
-		held.dock.Stop()
+	setMark(markOut, log)
+	if held.home != nil {
+		return // watched already, from a drive before
 	}
-	var t *time.Timer
-	t = time.AfterFunc(dockAfter, func() {
+	tries := 0
+	held.home = time.AfterFunc(homeEvery, func() {
 		// read before the lock: a slow answer must not keep a new driver waiting
 		st, known := readState(rb, homeWait)
-		if !known {
-			st, known = readState(rb, homeWait)
-		}
 		held.mu.Lock()
 		defer held.mu.Unlock()
-		if held.dock != t || held.conn != nil || len(driveSlot) > 0 {
-			return // called off, or someone drives again
+		if held.home == nil {
+			return
 		}
-		held.dock = nil
-		clearMark()
-		switch {
-		case !known:
-			log.Info("dock skipped", "why", "robot state unknown")
-		case st.Docked:
-			log.Info("dock skipped", "why", "already docked")
-		case st.HAState != "idle":
-			log.Info("dock skipped", "why", "robot busy", "state", st.HAState)
-		default:
-			err := rb.dock()
-			log.Info("sent back to the dock", "after", why, "err", err)
+		if held.conn == nil && len(driveSlot) == 0 && known {
+			if st.Docked {
+				held.home = nil
+				clearMark()
+				return
+			}
+			// anything but idle: it cleans, or is on its way home already
+			if st.HAState == "idle" && st.Battery >= 0 && st.Battery <= homeBattery && tries < homeTries {
+				tries++
+				err := rb.dock()
+				log.Info("sent to the dock", "why", "low battery where it was left", "battery", st.Battery, "err", err)
+			}
 		}
+		held.home.Reset(homeEvery)
 	})
-	held.dock = t
-	log.Info("dock pending", "in", dockAfter.String(), "after", why)
 }
 
 func remoteDrive(w http.ResponseWriter, r *http.Request, rb driveRobot, log *slog.Logger) {
@@ -462,16 +469,16 @@ func remoteDrive(w http.ResponseWriter, r *http.Request, rb driveRobot, log *slo
 	if err != nil || (!quiet && string(data) != "arm") {
 		return
 	}
-	ctl, resumed, sess, err := enterManual(rb.control, driveSession{dockedAtArm: !known || st.Docked, remote: isRemoteCaller(r), lastDrive: time.Now()})
+	ctl, resumed, sess, err := enterManual(rb, driveSession{remote: isRemoteCaller(r), lastDrive: time.Now()}, log)
 	if err != nil {
 		return
 	}
 	// A deliberate end (disarm word, clean close, a robot write failing) leaves manual
-	// mode at once; a dropped connection holds it for the driver to come back. A session
-	// nobody brings home (lost, forgotten, or driven from away) sends the robot back.
-	setMark(sess, log)
+	// mode at once; a dropped connection holds it for the driver to come back. However it
+	// ends, the robot stays where it is.
+	setMark(markDriving, log)
 	using.set(&using.driving, sess.remote)
-	lost, idleEnd, stopping, why := false, false, false, "disarmed"
+	lost, idleEnd, why := false, false, "disarmed"
 	defer func() {
 		using.clear(&using.driving)
 		// a stop that can't be written: nothing to hold, stopRemote tries over a new connection
@@ -484,11 +491,7 @@ func remoteDrive(w http.ResponseWriter, r *http.Request, rb driveRobot, log *slo
 			if idleEnd {
 				held.idleEnded = time.Now()
 			}
-			if ((idleEnd || lost || stopping) && sess.dockedAtArm) || sess.remote {
-				dockLaterLocked(rb, why, log) // while the program stops, the mark leaves it to the next start
-			} else {
-				clearMark()
-			}
+			stayOutLocked(rb, log)
 			held.mu.Unlock()
 		}
 		log.Info("drive session ended", "why", why, "held", keep)
@@ -502,7 +505,7 @@ func remoteDrive(w http.ResponseWriter, r *http.Request, rb driveRobot, log *slo
 		lost, why = true, "connection dropped"
 		return
 	}
-	log.Info("drive session armed", "resumed", resumed, "remote", sess.remote, "docked", sess.dockedAtArm)
+	log.Info("drive session armed", "resumed", resumed, "remote", sess.remote, "docked", known && st.Docked)
 	if rb.armed != nil {
 		rb.armed()
 	}
@@ -542,7 +545,7 @@ func remoteDrive(w http.ResponseWriter, r *http.Request, rb driveRobot, log *slo
 	for {
 		select {
 		case <-endDrive:
-			stopping, why = true, "H Better Bot is stopping"
+			why = "H Better Bot is stopping"
 			return
 		case <-idle.C:
 			if left := time.Until(sess.lastDrive.Add(idleLimit)); left > 0 {
@@ -625,7 +628,7 @@ func remoteDrive(w http.ResponseWriter, r *http.Request, rb driveRobot, log *slo
 }
 
 // idleEndText is shown by the apps when the idle limit ends a session.
-var idleEndText = fmt.Sprintf("Driving stopped after %d minutes without a move.", int(idleLimit.Minutes()))
+var idleEndText = fmt.Sprintf("Stopped: %d minutes without a move.", int(idleLimit.Minutes()))
 
 func writeRemote(conn net.Conn, command string) error {
 	if err := conn.SetWriteDeadline(time.Now().Add(150 * time.Millisecond)); err != nil {

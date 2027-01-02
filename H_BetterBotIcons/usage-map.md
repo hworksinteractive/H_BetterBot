@@ -13,7 +13,7 @@ Our icons (`src/`) and the files of the three apps that show them. `H_MakeIcons.
 |---|---|
 | `routes/(app)/+layout.svelte` | `home`, `map`, `drive`, `settings`, `sign-out` |
 | `routes/(app)/map/+page.svelte` | `close`, `history` |
-| `routes/(app)/remote/+page.svelte` | `forward`, `turn-left`, `turn-right`, `photo`, `record`, `run-stop`, `fullscreen`, `fullscreen-exit`, `light-on`, `light-off`, `lock`, `unlock` |
+| `routes/(app)/remote/+page.svelte` | `forward`, `turn-left`, `turn-right`, `photo`, `record`, `run-stop`, `fullscreen`, `fullscreen-exit`, `light-on`, `mode-vacuum`, `mic-on`, `mic-off`, `shield-check`, `shield-off`, `lock`, `unlock`, `robot-to-dock`, `chevron-down` |
 | `lib/robot/mode.ts` | `mode-vacuum`, `mode-mop`, `mode-vac-and-mop`, `mode-vac-then-mop` |
 | `lib/robot/water.ts` | `water-1`, `water-2`, `water-3`, `water-4`, `water-custom` |
 | `routes/login/+page.svelte` | `lock` |
@@ -48,7 +48,7 @@ Our icons (`src/`) and the files of the three apps that show them. `H_MakeIcons.
 | `H_FirstRun.kt` | `alert`, `search`, `scan`, `wifi`, `router`, `chevron-right` |
 | `H_HomeScreen.kt` | `alert`, `run-stop`, `robot-to-dock`, `chevron-right`, `robot-stuck`, `passes-3`, `info`, `run-pause`, `run-resume`, `run-start`, `robot-locate`, `robot-offline`, `minus`, `plus`, `chevron-up`, `chevron-down`, `station-wash`, `station-dry`, `station-dry-stop`, `station-empty-bin`, `mode-vacuum`, `mode-mop`, `mode-vac-and-mop`, `mode-vac-then-mop`, `suction-1`, `suction-2`, `suction-3`, `suction-4`, `water-1`, `water-2`, `water-3`, `water-4`, `water-5`, `water-custom`, `passes-1`, `passes-2`, `passes-4`, `passes-5` |
 | `H_SignInScreen.kt` | `alert`, `lock`, `info`, `eye`, `eye-off` |
-| `H_DriveScreen.kt` | `lock`, `cloud-off`, `photo`, `run-stop`, `record`, `camera-off`, `camera-on`, `light-on`, `light-off`, `vacuum-off`, `mode-vacuum`, `shield-check`, `shield-off`, `robot-to-dock`, `eye`, `alert`, `battery-alert`, `forward`, `turn-left`, `turn-right` |
+| `H_DriveScreen.kt` | `lock`, `cloud-off`, `photo`, `run-stop`, `record`, `camera-off`, `camera-on`, `light-on`, `light-off`, `mic-on`, `mic-off`, `vacuum-off`, `mode-vacuum`, `shield-check`, `shield-off`, `robot-to-dock`, `eye`, `alert`, `battery-alert`, `forward`, `turn-left`, `turn-right` |
 | `H_ScanScreen.kt` | `photo`, `light-on`, `light-off`, `info`, `close`, `photo-off` |
 | `H_MapScreen.kt` | `plus`, `history`, `map-recenter`, `refresh` |
 | `H_RunsUi.kt` | `close`, `mode-vacuum`, `mode-mop`, `mode-vac-and-mop`, `mode-vac-then-mop` |

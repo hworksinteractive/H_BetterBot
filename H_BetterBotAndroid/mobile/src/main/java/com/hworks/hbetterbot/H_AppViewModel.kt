@@ -52,6 +52,8 @@ import com.hworks.hbetterbot.net.H_RobotState
 import com.hworks.hbetterbot.net.H_Room
 import com.hworks.hbetterbot.net.H_ApiException
 import com.hworks.hbetterbot.net.H_SshStatus
+import com.hworks.hbetterbot.net.H_TalkSession
+import com.hworks.hbetterbot.net.H_TalkState
 import com.hworks.hbetterbot.ui.H_RoomOrder
 import com.hworks.hbetterbot.net.readable
 import kotlinx.coroutines.Dispatchers
@@ -171,6 +173,7 @@ class H_AppViewModel(app: Application) : AndroidViewModel(app) {
     val api = H_RobotApi(savedPassword = { if (store.rememberPassword) store.password ?: sessionPassword else sessionPassword })
     val camera = H_CameraStream(api, viewModelScope, H_FrameDecoder()::decode)
     val drive = H_DriveSession(api, viewModelScope)
+    val talk = H_TalkSession(api)
 
     private val _session = MutableStateFlow<H_Session>(H_Session.Checking)
     val session: StateFlow<H_Session> = _session
@@ -890,6 +893,14 @@ class H_AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         }
+        // the microphone is never on without the controls, whatever ended the drive
+        viewModelScope.launch {
+            drive.state.collect {
+                if (it is H_DriveState.Arming) talk.stop("The connection dropped, so Talk is off. Tap it again to go on.")
+                else if (it is H_DriveState.Disarmed) talk.stop()
+            }
+        }
+        viewModelScope.launch { talk.state.collect { s -> (s as? H_TalkState.Off)?.problem?.let(::say) } }
     }
 
     fun say(text: String) {
@@ -1718,6 +1729,7 @@ class H_AppViewModel(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() {
         stopLive("closed")
+        talk.stop()
         super.onCleared()
     }
 

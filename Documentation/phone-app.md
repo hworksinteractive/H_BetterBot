@@ -38,8 +38,11 @@ needs internet. It works from anywhere, with the robot on its dock. See [Updates
 ## Good to know
 
 - One camera viewer and one driver at a time: a second phone is told that somebody else is using it.
-- Lost the connection while driving? The robot stops within a second. If it started on its dock, it drives back there by
-  itself about a minute later.
+- Lost the connection while driving? The robot stops within a second and waits where it is. Drive on, or tap **Dock**. Only
+  when its battery gets down to 15% does it drive home by itself.
+- **Talk** (**RC**, with the controls armed) plays your voice from the robot, as loud as the robot's own voice. The first
+  time, Android asks for the microphone. The app listens only while Talk is on. The robot has no microphone, so you can't
+  hear the room.
 - The app remembers the password encrypted on the phone if you allow it, so it can sign in again by itself.
 - The app also remembers which robot it signed in to (the robot's own id). If a different
   robot answers at your home address, for example on another Wi-Fi that uses the same addresses, the app sends it nothing,

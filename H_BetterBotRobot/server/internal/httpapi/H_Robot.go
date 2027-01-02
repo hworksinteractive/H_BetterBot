@@ -24,6 +24,8 @@ type RobotStatus struct {
 	RunState       string `json:"runState"`
 	// CanBypass says the RC takes "bypass-on" (Bypass sensors); a program from before it ends the drive at that word.
 	CanBypass bool `json:"canBypass"`
+	// CanTalk says the driver's voice can be played through the robot (/api/drive/talk).
+	CanTalk bool `json:"canTalk"`
 	// Problems is what the robot itself reports as wrong, e.g. that it is stuck (absent = nothing).
 	Problems []RobotProblem `json:"problems,omitempty"`
 	// Passes is a clean of 3 passes or more under way (absent = none).
@@ -98,7 +100,7 @@ func (rt routes) robot(api *fuego.Server) {
 }
 
 func (rt routes) drive(api *fuego.Server) {
-	rb := driveRobot{control: rt.d.TerminalAddr, lights: rt.d.Lights, wheels: rt.d.Wheels}
+	rb := driveRobot{control: rt.d.TerminalAddr, lights: rt.d.Lights, wheels: rt.d.Wheels, speaker: rt.d.Speaker}
 	if rt.d.Robot != nil {
 		rb.read, rb.recent = rt.d.Robot.Read, rt.d.Robot.Recent
 	}
@@ -118,6 +120,9 @@ func (rt routes) drive(api *fuego.Server) {
 		rb := rb
 		rb.signedOut = rt.passwordChanged()
 		remoteDrive(w, r, rb, rt.d.Logger)
+	}))
+	fuego.Handle(api, "/drive/talk", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		talk(w, r, rt.d.Speaker, rt.passwordChanged(), rt.d.Logger)
 	}))
 	fuego.Handle(api, "/camera/live", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		cameraLive(w, r, rt.passwordChanged(), rt.d.Logger)
@@ -141,6 +146,7 @@ func (rt routes) state() (RobotStatus, error) {
 		CloudConnected: st.CloudConnected,
 		RunState:       st.RunState,
 		CanBypass:      rt.d.Wheels != nil,
+		CanTalk:        rt.d.Speaker != nil,
 	}
 	for _, p := range st.Problems() {
 		out.Problems = append(out.Problems, RobotProblem(p))

@@ -44,6 +44,9 @@ your relay stay; you type its password once more.
   installed), **Sign out**, **Pictures and videos**, **Start with Windows**, **Check for updates**, **About** and **Quit**.
 - Below: the robot's own page, the same one your browser shows. Inside the app its **System** page also has the update
   buttons for the app and the robot.
+- **Talk** on **Remote Control** plays your voice from the robot while the controls are armed. Choose the microphone right
+  below the switch; the app listens only while Talk is on. In a browser it works only over https, not at the robot's own
+  address at home.
 - If the robot doesn't answer, the app says so instead of showing an error page, and tries again every few seconds.
 - **Sign out** forgets the robot's password on this PC and shows the app's sign-in again.
 - Closing the window keeps the app running next to the clock. **Quit** ends it.

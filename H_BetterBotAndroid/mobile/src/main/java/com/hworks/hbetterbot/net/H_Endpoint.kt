@@ -63,4 +63,7 @@ object H_Endpoint {
 
     /** The drive socket address: OkHttp takes http(s) URLs for WebSockets and upgrades them itself. */
     fun drive(base: HttpUrl): HttpUrl = api(base, "drive")
+
+    /** The driver's voice, the same way. */
+    fun talk(base: HttpUrl): HttpUrl = api(base, "drive/talk")
 }

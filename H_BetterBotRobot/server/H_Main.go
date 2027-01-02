@@ -30,6 +30,7 @@ import (
 	"github.com/hworksinteractive/H_BetterBot/H_BetterBotRobot/server/internal/robotsettings"
 	"github.com/hworksinteractive/H_BetterBot/H_BetterBotRobot/server/internal/roomorder"
 	"github.com/hworksinteractive/H_BetterBot/H_BetterBotRobot/server/internal/software"
+	"github.com/hworksinteractive/H_BetterBot/H_BetterBotRobot/server/internal/speaker"
 	"github.com/hworksinteractive/H_BetterBot/H_BetterBotRobot/server/internal/startup"
 )
 
@@ -165,7 +166,7 @@ func run(cfg startup.Settings, configPath string, updater *software.Installer, l
 	if cfg.Listen != "" {
 		security := fuego.NewSecurity()
 		security.ExpiresInterval = 30 * 24 * time.Hour
-		web := httpapi.New(httpapi.Parts{
+		parts := httpapi.Parts{
 			Commands: api, Robot: rb, TerminalAddr: cfg.TerminalAddr, Rooms: rooms, MQTT: bridge, Passes: plans, Runs: runs, Lights: robotBus, Wheels: robotBus,
 			MapFolder: cfg.MapFolder, TrailFile: cfg.TrailFile, SavedMQTTFile: cfg.SavedMQTTFile, PumpTablePath: cfg.MCUParamPath,
 			RoomOrder: order, Pump: sys, Settings: settings,
@@ -179,7 +180,11 @@ func run(cfg startup.Settings, configPath string, updater *software.Installer, l
 			Auth: logins, Tokens: security, AllowPublicClients: cfg.AllowPublicClients,
 			RobotName: cfg.RobotName, RobotID: robotid.Ensure(cfg.RobotIDPath, log), Version: version,
 			Addr: cfg.Listen, PageDir: static, Logger: log,
-		})
+		}
+		if loud := speaker.Find(log); loud != nil {
+			parts.Speaker = loud
+		}
+		web := httpapi.New(parts)
 		go func() {
 			log.Info("web server starting", "addr", cfg.Listen, "static", static)
 			// without the page nobody can reach or update the robot: the boot loop starts us again, and goes back

@@ -163,6 +163,7 @@ public sealed partial class H_App : ApplicationContext
     public void WebViewsGone()
     {
         if (!form.WebViewsReady || form.Quitting) return; // both views say so
+        StopMicrophone();
         form.RenewWebViews();
         if (form.Visible) OpenWindow();
     }
@@ -186,6 +187,7 @@ public sealed partial class H_App : ApplicationContext
 
     public void WindowHidden()
     {
+        StopMicrophone();
         form.SaveBounds(settings);
         if (!settings.ToldAboutTray)
         {
@@ -228,6 +230,7 @@ public sealed partial class H_App : ApplicationContext
         if (next == H_Page.Find && !searching && (page != H_Page.Find ? SearchIsStale : !searched)) _ = SearchAsync();
         var wasSetup = page == H_Page.Setup;
         page = next;
+        if (page != H_Page.Robot) StopMicrophone();
         if (wasSetup != (page == H_Page.Setup)) RefreshUpdateStrip();
         ApplyPage();
     }

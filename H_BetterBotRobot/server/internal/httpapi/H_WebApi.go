@@ -55,8 +55,9 @@ type Parts struct {
 	MQTT         Bridge
 	Passes       *passes.Runner // repeats a clean of 3 passes and more; nil = cleans go straight to the robot
 	Runs         *lastrun.Recorder
-	Lights       Lights // the headlight while driving (nil = none)
-	Wheels       Wheels // Bypass sensors while driving (nil = the apps don't offer it)
+	Lights       Lights  // the headlight while driving (nil = none)
+	Wheels       Wheels  // Bypass sensors while driving (nil = the apps don't offer it)
+	Speaker      Speaker // Talk while driving (the same)
 
 	// the map and the robot's files
 	MapFolder     string
