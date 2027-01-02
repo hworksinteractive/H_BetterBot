@@ -63,12 +63,18 @@ works away from home too, through your own VPN or our relay on your own VPS or h
 
 You need:
 
-- A **SwitchBot S20**. We tested on firmware **1.1.074**. Other models are not supported.
+- A **SwitchBot S20**. We tested on firmware **1.1.074**. The **S10** might work too, see below. Other models are not
+  supported.
 - A **USB stick** (everything on it is erased) and a way to plug it into the robot's USB-C port: a stick with a USB-C
   plug, or a USB-C adapter (OTG) or hub. For the first install only.
 - A **Windows PC** for the Windows app. Any computer with a browser can use the robot's web page.
 - An **Android phone** for the phone app (optional).
 - About 30 minutes for the robot and the apps together.
+
+**Do you have an S10?** H Better Bot might work on it too, because SwitchBot's own software is made for both robots. We
+don't have one, so we haven't tried it. The camera may not work there, and the stronger mopping settings won't. If you
+have an S10 and are willing to help us test it, we'd be grateful: tell us on [Discord](https://hworksinteractive.com/discordinvite)
+or [open an issue](../../issues).
 
 ## Safety first
 
