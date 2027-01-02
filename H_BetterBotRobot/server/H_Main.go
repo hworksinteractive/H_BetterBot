@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -211,6 +212,9 @@ func run(cfg startup.Settings, configPath string, updater *software.Installer, l
 	go sys.WatchSSH(stop)
 
 	log.Info("H Better Bot starting", "version", version, "robot", cfg.TerminalAddr, "broker", cfg.BrokerURL, "deviceId", cfg.DeviceID)
+	firmware, _ := os.ReadFile("/opt/wlab/sweepbot/VERSION")
+	log.Info("this robot", "model", cfg.Model, "firmware", strings.TrimSpace(string(firmware)),
+		"waterFile", filepath.Base(cfg.MCUParamPath), "sha256", bot.FileSHA256(cfg.MCUParamPath))
 	if err := bridge.Run(stop); err != nil {
 		quit(log, "bridge", err)
 	}

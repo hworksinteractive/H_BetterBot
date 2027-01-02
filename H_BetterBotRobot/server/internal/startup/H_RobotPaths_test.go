@@ -16,20 +16,22 @@ import (
 // own user data the way the SwitchBot app does (a factory reset clears that too). A new path fails the test below
 // until it is added here with its reason. The install zip's entries are pinned by usb/H_VerifyRobotZip.py.
 var robotPaths = map[string]string{
-	"/opt/wlab/sweepbot/hbetterbot":                    "ours, in the overlay layer",
-	"/opt/wlab/sweepbot/config/mcu/s20_mcu_param.json": "our pump table copy, in the layer (shadows SwitchBot's file)",
-	"/etc":                      "in the layer; the system under it is read-only",
-	"/home/wlab/.ssh":           "in the layer",
-	"/data/map_server/map":      "SwitchBot's maps (user data)",
-	"/data/control_center":      "SwitchBot's room names, settings and current task (user data)",
-	"/data/cache":               "SwitchBot's logs and recorder cache: read, old recordings pruned",
-	"/data/upgrade":             "SwitchBot's update requests, drained only with the cloud off",
-	"/data/bind/certs":          "SwitchBot's cloud certificates, read",
-	"/usr/share/alsa/alsa.conf": "SwitchBot's file, never written: a copy of ours in /tmp is mounted over it while somebody drives",
+	"/opt/wlab/sweepbot/hbetterbot": "ours, in the overlay layer",
+	"/opt/wlab/sweepbot/config/mcu": "our copy of this model's pump table, in the layer (shadows SwitchBot's file)",
+	"/opt/wlab/sweepbot/VERSION":    "SwitchBot's firmware version, read",
+	"/meta":                         "the model and the serial number from the factory, read",
+	"/etc":                          "in the layer; the system under it is read-only",
+	"/home/wlab/.ssh":               "in the layer",
+	"/data/map_server/map":          "SwitchBot's maps (user data)",
+	"/data/control_center":          "SwitchBot's room names, settings and current task (user data)",
+	"/data/cache":                   "SwitchBot's logs and recorder cache: read, old recordings pruned",
+	"/data/upgrade":                 "SwitchBot's update requests, drained only with the cloud off",
+	"/data/bind/certs":              "SwitchBot's cloud certificates, read",
+	"/usr/share/alsa/alsa.conf":     "SwitchBot's file, never written: a copy of ours in /tmp is mounted over it while somebody drives",
 }
 
 // A path anywhere in a string, also inside a shell command; never one that is part of a URL or a longer name.
-var absPath = regexp.MustCompile(`(?:^|[^\w.\-/])(/(?:data|opt|etc|usr|var|tmp|root|home|mnt|rom|overlay|sbin|bin|lib|run|userdata|app)(?:/[\w.@%+\-]+)*/?)(?:[^\w.@%+\-/]|$)`)
+var absPath = regexp.MustCompile(`(?:^|[^\w.\-/])(/(?:data|meta|opt|etc|usr|var|tmp|root|home|mnt|rom|overlay|sbin|bin|lib|run|userdata|app)(?:/[\w.@%+\-]+)*/?)(?:[^\w.@%+\-/]|$)`)
 
 func TestEveryRobotPathIsKnown(t *testing.T) {
 	root := filepath.Join("..", "..")
@@ -78,7 +80,7 @@ func TestEveryRobotPathIsKnown(t *testing.T) {
 		t.Fatal(err)
 	}
 	// the scan must find the paths it guards, or the pattern went blind (our own files are built from config's home)
-	for _, want := range []string{"/opt/wlab/sweepbot/hbetterbot", "/data/map_server/map", "/etc/hosts", "/home/wlab/.ssh/authorized_keys"} {
+	for _, want := range []string{"/opt/wlab/sweepbot/hbetterbot", "/data/map_server/map", "/etc/hosts", "/home/wlab/.ssh/authorized_keys", "/meta"} {
 		if !seen[want] {
 			found := make([]string, 0, len(seen))
 			for p := range seen {

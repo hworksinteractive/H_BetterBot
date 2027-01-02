@@ -3,6 +3,19 @@
 All notable changes to H Better Bot are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 The robot software, the phone app and the Windows app share one version number and belong together: update all three.
 
+## 1.7.3 (2027-01-02)
+
+**Fixed**
+
+- The water levels *Very high* and *Custom* can be switched on now. In every version before this one, *Unlock* ended with
+  an error and the robot kept its own levels. Changing *Custom* and *Restore original water settings* had the same
+  problem. Nothing on the robot was damaged by it.
+
+**Other SwitchBot robots**
+
+- The robot software now recognizes an S10 and uses its own name and settings. We haven't tried it on a real one yet.
+  The README says what we expect to work on the S10, S10 Plus, S20 Pro and S20 Mini, and how you can help us test.
+
 ## 1.7.2 (2027-01-02)
 
 **New: talk through the robot**

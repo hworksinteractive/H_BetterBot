@@ -63,18 +63,28 @@ works away from home too, through your own VPN or our relay on your own VPS or h
 
 You need:
 
-- A **SwitchBot S20**. We tested on firmware **1.1.074**. The **S10** might work too, see below. Other models are not
-  supported.
+- A **SwitchBot S20**. We tested on firmware **1.1.074**. Some other SwitchBot robots might work too, see
+  [Other SwitchBot robots](#other-switchbot-robots).
 - A **USB stick** (everything on it is erased) and a way to plug it into the robot's USB-C port: a stick with a USB-C
   plug, or a USB-C adapter (OTG) or hub. For the first install only.
 - A **Windows PC** for the Windows app. Any computer with a browser can use the robot's web page.
 - An **Android phone** for the phone app (optional).
 - About 30 minutes for the robot and the apps together.
 
-**Do you have an S10?** H Better Bot might work on it too, because SwitchBot's own software is made for both robots. We
-don't have one, so we haven't tried it. The camera may not work there, and the stronger mopping settings won't. If you
-have an S10 and are willing to help us test it, we'd be grateful: tell us on [Discord](https://hworksinteractive.com/discordinvite)
-or [open an issue](../../issues).
+### Other SwitchBot robots
+
+**S10, S10 Plus, S20 Pro and S20 Mini.** We only have an S20, so it's the only robot we've tested. Its software also
+carries the settings for the S10, S10 Plus, S20 Pro and S20 Mini, and most of it is the same for all of them. This is
+what we expect there:
+
+- **Should work:** cleaning, pause and dock, the map and rooms, suction, the water levels *Low*, *Medium* and *High*,
+  driving, and Talk.
+- **Not sure:** the camera. It may sit in a different place in the S10's software.
+- **Won't work yet:** the water levels *Very high* and *Custom* on the S10, S10 Plus and S20 Mini. H Better Bot
+  recognizes these robots and leaves their pump settings alone until we've checked them on a real one.
+
+Do you have one of these, or another SwitchBot robot? Talk to us on [Discord](https://hworksinteractive.com/discordinvite)
+or [open an issue](../../issues). We'd love to test it together with you and fix what doesn't work.
 
 ## Safety first
 

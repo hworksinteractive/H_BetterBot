@@ -119,7 +119,7 @@ func newRig(t *testing.T) *rig {
 		t.Fatal(err)
 	}
 	r.api = controller.New(local)
-	r.cfg = startup.Settings{DeviceID: "switchbot_s20", RobotName: "S20", PollEvery: 10 * time.Second}
+	r.cfg = startup.Settings{DeviceID: "switchbot_s20", RobotName: "S20", Model: "S20", PollEvery: 10 * time.Second}
 	r.cfg.UseMQTT(startup.MQTT{Broker: "tcp://test:1883", BaseTopic: "hbetterbot", DiscoveryPrefix: "homeassistant", ClientID: "c"})
 	r.take() // Acquire's own commands
 	return r

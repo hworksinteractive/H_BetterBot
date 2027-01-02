@@ -70,7 +70,7 @@ func (h *Hub) entity(t topics, name any, slug string, own map[string]any) map[st
 			"identifiers":  []string{h.cfg.DeviceID},
 			"name":         h.cfg.RobotName,
 			"manufacturer": "SwitchBot",
-			"model":        "S20 (H Better Bot)",
+			"model":        h.cfg.Model + " (H Better Bot)",
 		},
 	}
 	for k, v := range own {

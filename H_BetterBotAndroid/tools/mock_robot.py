@@ -1546,7 +1546,7 @@ def main():
     elif args.ours:
         robot_build["version"] = args.ours
     elif SHOWCASE:
-        robot_build["version"] = "1.7.2"
+        robot_build["version"] = "1.7.3"
     robot_build["fresh"] = args.fresh
     if args.no_robot_id:
         robot_build["id"] = ""

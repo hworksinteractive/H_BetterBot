@@ -35,8 +35,8 @@ On a robot that ran Mundus before, our hook turns Mundus's service off and puts 
 ## Building and checking
 
 ```sh
-python H_BuildRobotZip.py --bin <program> --web <built page> --out develop-tools-hbetterbot-1.7.2.zip --version 1.7.2
-python H_VerifyRobotZip.py develop-tools-hbetterbot-1.7.2.zip
+python H_BuildRobotZip.py --bin <program> --web <built page> --out develop-tools-hbetterbot-1.7.3.zip --version 1.7.3
+python H_VerifyRobotZip.py develop-tools-hbetterbot-1.7.3.zip
 python -m unittest H_RobotZip_test
 python H_InstallRehearsal.py <built page>
 ```

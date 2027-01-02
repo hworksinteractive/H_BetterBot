@@ -1,3 +1,5 @@
+//go:build linux
+
 package device
 
 import (
@@ -9,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -107,9 +110,27 @@ func TestPumpChild(t *testing.T) {
 		}
 	}
 	next, _ := os.ReadFile(os.Getenv("HBB_PUMP_NEW"))
-	New(nil, nil).InstallPumpTable(os.Getenv("HBB_FAKE_TABLE"), next, bot.ExtraLevels)
+	asProgram(func() { New(nil, nil).InstallPumpTable(os.Getenv("HBB_FAKE_TABLE"), next, bot.ExtraLevels) })
 	os.Exit(0)
 }
+
+// asProgram runs f with the file rights of wlab, the user the program has on the robot: the table's folder is root's,
+// so only what goes through sudo may write there. Just this thread's own file access changes; a command it starts
+// (the fake sudo) is root again.
+func asProgram(f func()) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	syscall.Setfsuid(1000)
+	defer syscall.Setfsuid(0)
+	f()
+}
+
+func install(s *System, table string, next []byte, want map[int]bot.PumpStep) (err error) {
+	asProgram(func() { err = s.InstallPumpTable(table, next, want) })
+	return err
+}
+
+func recoverTable(s *System, table string) { asProgram(func() { s.RecoverPumpTable(table) }) }
 
 type pumpProof struct {
 	t          *testing.T
@@ -119,14 +140,15 @@ type pumpProof struct {
 
 func newPumpProof(t *testing.T) *pumpProof {
 	t.Helper()
-	if runtime.GOOS != "linux" || os.Geteuid() != 0 {
-		t.Skip("the pump proof needs Linux as root (the golang container)")
+	if os.Geteuid() != 0 {
+		t.Skip("the pump proof needs root (the golang container)")
 	}
 	self, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
+	os.Chmod(filepath.Dir(dir), 0o755) // wlab has to get in to read
 	bin := filepath.Join(dir, "bin")
 	os.Mkdir(bin, 0o755)
 	fakes := map[string]string{
@@ -181,7 +203,7 @@ func TestPumpProofChanges(t *testing.T) {
 	s := New(nil, nil)
 
 	p.modes("load")
-	if err := s.InstallPumpTable(p.table, p.next, bot.ExtraLevels); err != nil {
+	if err := install(s, p.table, p.next, bot.ExtraLevels); err != nil {
 		t.Fatalf("loads: %v", err)
 	}
 	p.tableIs(p.next, "loads")
@@ -189,13 +211,13 @@ func TestPumpProofChanges(t *testing.T) {
 		t.Fatalf("loads: stock copy kept %v, marker %v, notice %q", bytes.Equal(orig, p.old), p.pending(), s.PumpNotice())
 	}
 	// Back to the old table for the next cases (the stock copy stays the first file).
-	if err := s.InstallPumpTable(p.table, p.old, nil); err != nil {
+	if err := install(s, p.table, p.old, nil); err != nil {
 		t.Fatalf("back to stock: %v", err)
 	}
 
 	for _, c := range []struct{ modes string }{{"never,load"}, {"late,load"}} {
 		p.modes(c.modes)
-		err := s.InstallPumpTable(p.table, p.next, bot.ExtraLevels)
+		err := install(s, p.table, p.next, bot.ExtraLevels)
 		if !errors.Is(err, ErrPumpReload) {
 			t.Errorf("%s: %v, want ErrPumpReload", c.modes, err)
 		}
@@ -208,14 +230,14 @@ func TestPumpProofChanges(t *testing.T) {
 
 	// Neither table is ever seen: the old file is back, the marker stays, Restore original needs no dock.
 	p.modes("never,never")
-	if err := s.InstallPumpTable(p.table, p.next, bot.ExtraLevels); !errors.Is(err, ErrPumpUnconfirmed) {
+	if err := install(s, p.table, p.next, bot.ExtraLevels); !errors.Is(err, ErrPumpUnconfirmed) {
 		t.Errorf("never loads: %v, want ErrPumpUnconfirmed", err)
 	}
 	p.tableIs(p.old, "never loads")
 	if !p.pending() || !s.PumpStuck(p.table) {
 		t.Errorf("never loads: marker %v, stuck %v; want both", p.pending(), s.PumpStuck(p.table))
 	}
-	s.RecoverPumpTable(p.table)
+	recoverTable(s, p.table)
 	p.tableIs(p.old, "never loads, after the next start")
 	if p.pending() || s.PumpNotice() != "" {
 		t.Errorf("never loads, next start: marker %v notice %q; the file was already the old one", p.pending(), s.PumpNotice())
@@ -224,19 +246,19 @@ func TestPumpProofChanges(t *testing.T) {
 	// sweepbot down (a crash loop): nothing is seen running, same as above.
 	os.WriteFile(filepath.Join(p.dir, "down"), nil, 0o644)
 	p.modes("load,load")
-	if err := s.InstallPumpTable(p.table, p.next, bot.ExtraLevels); !errors.Is(err, ErrPumpUnconfirmed) {
+	if err := install(s, p.table, p.next, bot.ExtraLevels); !errors.Is(err, ErrPumpUnconfirmed) {
 		t.Errorf("sweepbot down: %v, want ErrPumpUnconfirmed", err)
 	}
 	p.tableIs(p.old, "sweepbot down")
 	os.Remove(filepath.Join(p.dir, "down"))
-	s.RecoverPumpTable(p.table)
+	recoverTable(s, p.table)
 	if s.PumpStuck(p.table) {
 		t.Error("sweepbot back and no marker: still stuck")
 	}
 
 	// The saved previous table is gone when it is needed: the other message, marker kept.
 	p.modes("never-noprev,load")
-	err := s.InstallPumpTable(p.table, p.next, bot.ExtraLevels)
+	err := install(s, p.table, p.next, bot.ExtraLevels)
 	if !errors.Is(err, ErrPumpRestore) || strings.Contains(err.Error(), "are back") {
 		t.Errorf("no previous table: %v, want ErrPumpRestore", err)
 	}
@@ -244,7 +266,7 @@ func TestPumpProofChanges(t *testing.T) {
 		t.Error("no previous table: the marker went")
 	}
 	// Start: the new file is in but the previous one is missing: left alone, the user is told.
-	s.RecoverPumpTable(p.table)
+	recoverTable(s, p.table)
 	p.tableIs(p.next, "no previous table, next start")
 	if !p.pending() || s.PumpNotice() != pumpNoticeLeft {
 		t.Errorf("no previous table, next start: marker %v notice %q", p.pending(), s.PumpNotice())
@@ -286,7 +308,7 @@ func TestPumpProofStoppedAtEachStep(t *testing.T) {
 		}
 		// What the next start does: the table is whole, the old one, and nothing is pending.
 		s := New(nil, nil)
-		s.RecoverPumpTable(p.table)
+		recoverTable(s, p.table)
 		p.tableIs(p.old, "stopped at "+c.step)
 		if p.pending() {
 			t.Errorf("%s: a marker is left after the start", c.step)
@@ -305,7 +327,7 @@ func TestPumpProofStoppedAtEachStep(t *testing.T) {
 	os.WriteFile(p.table, []byte(strings.Replace(proofStock, `"x"`, `"y"`, 1)), 0o644)
 	os.WriteFile(bot.PumpPendingPath(p.table), []byte("old=a\nnew=b\n"), 0o644)
 	s := New(nil, nil)
-	s.RecoverPumpTable(p.table)
+	recoverTable(s, p.table)
 	if got, _ := os.ReadFile(p.table); !strings.Contains(string(got), `"y"`) || !p.pending() || s.PumpNotice() != pumpNoticeLeft {
 		t.Errorf("unknown file: changed %v, marker %v, notice %q", !strings.Contains(string(got), `"y"`), p.pending(), s.PumpNotice())
 	}

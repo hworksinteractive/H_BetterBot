@@ -88,6 +88,14 @@ func writeAsRoot(path string, data []byte) error {
 	return err
 }
 
+// removeAsRoot removes a file from a root folder, for good before it returns. No file is no error.
+func removeAsRoot(path string) error {
+	if err := runCmd("sudo", "rm", "-f", path); err != nil {
+		return err
+	}
+	return runCmd("sync")
+}
+
 // exists is true for anything at path, a broken symlink too.
 func exists(path string) bool {
 	_, err := os.Lstat(path)

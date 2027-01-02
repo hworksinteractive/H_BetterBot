@@ -7,6 +7,7 @@
 # Prints PASS / FAIL lines, exit 1 on any FAIL.
 set -u
 WANT=$1
+MODEL=$2 # /meta/model: W-S20, W-S10
 DIR=/opt/wlab/sweepbot/hbetterbot
 # the program takes a loopback caller for its relay tunnel (no home-only routes): ask from the home network
 API=http://$(hostname -i):8080/api
@@ -18,7 +19,8 @@ check() {
 field() { grep -o "\"$1\":[^,}]*" | head -1 | cut -d: -f2- | tr -d '"'; }
 
 adduser -D wlab
-mkdir -p /mnt/developer /data /overlay
+mkdir -p /mnt/developer /data /overlay /meta
+echo $MODEL >/meta/model
 echo one >/overlay/app1.img
 echo two >/overlay/app2.img
 
@@ -111,6 +113,9 @@ check "booted: the hook's file holds no log lines" '! grep -q "level=" $DIR/hbet
 check "booted: the program keeps its own log" 'grep -q "H Better Bot starting" $DIR/logs/hbetterbot.log'
 TOKEN=$(token home/password/first)
 check "the MQTT topic of a new install is hbetterbot" '[ "$(topic $TOKEN)" = hbetterbot ]'
+SHORT=${MODEL#W-}
+ID=switchbot_$(echo $SHORT | tr A-Z a-z)
+check "the same stick names this robot $SHORT ($ID)" 'grep -q "this robot.* model=$SHORT " $DIR/logs/hbetterbot.log && grep -q "deviceId=$ID" $DIR/logs/hbetterbot.log'
 
 echo "== a robot like ours: slots, settings, an update left unconfirmed"
 power_off

@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/hworksinteractive/H_BetterBot/H_BetterBotRobot/server/internal/bot"
-	"github.com/hworksinteractive/H_BetterBot/H_BetterBotRobot/server/internal/safefile"
 )
 
 // The proof in H_PumpProof_test.go points these at fakes.
@@ -46,6 +45,7 @@ const (
 // A marker beside the table (bot.PumpPendingPath) lives from just before
 // the new file goes in until it is known to be loaded, so a change cut short
 // by a crash or power cut is undone at the next start (RecoverPumpTable).
+// The folder belongs to root, so every write in it goes through sudo.
 // Callers must only do this while the robot is docked and idle: sweepbot
 // drives the motors and is restarted.
 func (s *System) InstallPumpTable(path string, content []byte, changed map[int]bot.PumpStep) error {
@@ -101,12 +101,12 @@ func (s *System) InstallPumpTable(path string, content []byte, changed map[int]b
 		}
 		pumpStep(st.name)
 	}
-	if err := safefile.Write(marker, []byte("old="+bot.SHA256(cur)+"\nnew="+bot.SHA256(content)+"\n"), 0o644); err != nil {
+	if err := writeAsRoot(marker, []byte("old="+bot.SHA256(cur)+"\nnew="+bot.SHA256(content)+"\n")); err != nil {
 		return err
 	}
 	pumpStep("marker")
 	if err := runCmd("sudo", "mv", "-f", next, path); err != nil {
-		safefile.Remove(marker) // nothing was replaced
+		removeAsRoot(marker) // nothing was replaced
 		return err
 	}
 	pumpStep("mv")
@@ -122,11 +122,11 @@ func (s *System) InstallPumpTable(path string, content []byte, changed map[int]b
 		if rerr := reloadSweepbot(nil); rerr != nil {
 			return fmt.Errorf("%w (%v)", ErrPumpUnconfirmed, err)
 		}
-		safefile.Remove(marker)
+		removeAsRoot(marker)
 		return fmt.Errorf("%w (%v)", ErrPumpReload, err)
 	}
 	pumpStep("loaded")
-	if err := safefile.Remove(marker); err != nil {
+	if err := removeAsRoot(marker); err != nil {
 		s.lg.Warn("could not remove the pump change marker", "err", err)
 	}
 	s.setPumpNotice("")
@@ -199,7 +199,7 @@ func (s *System) RecoverPumpTable(path string) {
 	before, after := parsePumpMarker(data)
 	switch decidePumpRecovery(before, after, bot.FileSHA256(path), bot.FileSHA256(prev)) {
 	case pumpClear:
-		safefile.Remove(bot.PumpPendingPath(path))
+		removeAsRoot(bot.PumpPendingPath(path))
 		s.lg.Info("an interrupted pump table change never reached the file; nothing to undo")
 	case pumpRestore:
 		if err := putPumpTableBack(prev, next, path); err != nil {
@@ -207,7 +207,7 @@ func (s *System) RecoverPumpTable(path string) {
 			s.lg.Error("could not undo an interrupted pump table change", "err", err)
 			return
 		}
-		safefile.Remove(bot.PumpPendingPath(path))
+		removeAsRoot(bot.PumpPendingPath(path))
 		s.setPumpNotice(pumpNoticeRestored)
 		s.lg.Warn("an interrupted pump table change was undone; sweepbot loads the previous table at its next start")
 	default:

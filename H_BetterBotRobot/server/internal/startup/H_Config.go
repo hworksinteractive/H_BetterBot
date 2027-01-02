@@ -18,6 +18,7 @@ import (
 type Settings struct {
 	DeviceID  string `json:"deviceId"`
 	RobotName string `json:"deviceName"`
+	Model     string `json:"-"` // S10 or S20, read from the robot
 
 	TerminalAddr string        `json:"robotAddr"`
 	DialMS       int           `json:"robotDialTimeoutMs"`
@@ -81,11 +82,15 @@ type MQTT struct {
 // home is the program's folder on the robot, in the layer a factory reset clears.
 const home = "/opt/wlab/sweepbot/hbetterbot/"
 
-// Shipped is the setup of a robot as SwitchBot ships it, with our files in home.
-func Shipped() Settings {
+// factory is where SwitchBot keeps what was written at the factory: the model and the serial number.
+const factory = "/meta"
+
+// shipped is the setup of this model as SwitchBot ships it, with our files in home.
+func shipped(m model) Settings {
 	return Settings{
-		DeviceID:          "switchbot_s20",
-		RobotName:         "SwitchBot S20",
+		DeviceID:          m.id,
+		RobotName:         "SwitchBot " + m.label,
+		Model:             m.label,
 		TerminalAddr:      "127.0.0.1:50000",
 		DialMS:            5000,
 		ReadIdleMS:        400,
@@ -95,7 +100,7 @@ func Shipped() Settings {
 		BaseTopic:         "hbetterbot",
 		MapFolder:         "/data/map_server/map",
 		TrailFile:         "/data/control_center/current_task/track.json",
-		MCUParamPath:      "/opt/wlab/sweepbot/config/mcu/s20_mcu_param.json",
+		MCUParamPath:      "/opt/wlab/sweepbot/config/mcu/" + m.mcuFile,
 		Listen:            ":8080",
 		WebStatic:         home + "web",
 		BinPath:           home + "hbetterbot",
@@ -113,9 +118,14 @@ func Shipped() Settings {
 	}
 }
 
-// Read starts from Shipped, applies the JSON file at path (none when path is empty), then the saved MQTT settings.
+// Read starts from the robot's own model, applies the JSON file at path (none when path is empty), then the saved
+// MQTT settings.
 func Read(path string) (Settings, error) {
-	cfg := Shipped()
+	return read(path, readModel(factory))
+}
+
+func read(path string, m model) (Settings, error) {
+	cfg := shipped(m)
 	if path != "" {
 		file, err := os.ReadFile(path)
 		if err != nil {
@@ -124,6 +134,10 @@ func Read(path string) (Settings, error) {
 		if err := decodeStrict(file, &cfg); err != nil {
 			return cfg, fmt.Errorf("the config file isn't valid: %w", err)
 		}
+	}
+	// The sticks up to 1.7.2 wrote this name on every robot. The id they wrote stays: Home Assistant knows the robot by it.
+	if cfg.RobotName == "SwitchBot S20" {
+		cfg.RobotName = "SwitchBot " + m.label
 	}
 	if saved, err := ReadSavedMQTT(cfg.SavedMQTTFile); err == nil {
 		cfg.UseMQTT(saved)

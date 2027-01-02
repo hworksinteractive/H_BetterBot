@@ -1,5 +1,5 @@
 """Rehearses a stick install in a container (H_InstallRehearsal.sh): the robot's own copy steps, our boot hook, the
-real program, on a new robot and on one like ours.
+real program, on a new robot and on one like ours, as an S20 and as an S10 at the same time.
 
 The zip is made by H_BuildRobotZip and checked as for a robot; then, only for the container, its program entry holds
 the same program built for this PC (this PC runs no ARM64 containers). Copying, unpacking and linking don't depend on
@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -45,10 +46,16 @@ def main(web, work):
             dst.writestr(info, data)
     (stand_in / "rehearsal.sh").write_bytes((HERE / "H_InstallRehearsal.sh").read_bytes().replace(b"\r\n", b"\n"))
 
-    run = subprocess.run(["docker", "run", "--rm", "--name", "home_rehearsal", "-v", f"{win(stand_in)}:/in:ro",
-                          "busybox:latest", "sh", "/in/rehearsal.sh", VERSION], capture_output=True, text=True, timeout=600)
-    print(run.stdout + run.stderr)
-    return run.returncode
+    def rehearse(model):
+        return subprocess.run(["docker", "run", "--rm", "--name", "home_rehearsal_" + model, "-v", f"{win(stand_in)}:/in:ro",
+                               "busybox:latest", "sh", "/in/rehearsal.sh", VERSION, model], capture_output=True, text=True, timeout=600)
+
+    models = ("W-S20", "W-S10")
+    with ThreadPoolExecutor() as pool:
+        runs = list(pool.map(rehearse, models))
+    for model, run in zip(models, runs):
+        print(f"===== {model}\n{run.stdout}{run.stderr}")
+    return max(run.returncode for run in runs)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,4 @@
 {
-  "deviceId": "switchbot_s20",
-  "deviceName": "SwitchBot S20",
   "robotAddr": "127.0.0.1:50000",
   "mqttBroker": "",
   "webAddr": ":8080",
